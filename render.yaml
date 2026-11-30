@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: needone-downloader
+    env: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/sites
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: MAX_JOBS
+        value: 4
+      - key: PER_IP
+        value: 2
