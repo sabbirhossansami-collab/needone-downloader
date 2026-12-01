@@ -73,7 +73,7 @@ const baseArgs = () => {
 const infoCache = new Map();
 function runInfo(url, cb, tries = 0) {
   const px = proxyFor(url);
-  const args = baseArgs().concat(px ? ['--proxy', px] : [], ['-J', '--no-playlist', url]);
+  const args = baseArgs().concat(px ? ['--proxy', px] : [], ['-J', '--no-playlist', '--skip-download', '--socket-timeout', '15', '--extractor-retries', '1', url]);
   execFile(YT, args, { timeout: 45000, maxBuffer: 80e6 }, (err, out, se) => {
     if (err) return tries < 2 && RES.length + DC.length > 1 ? runInfo(url, cb, tries + 1) : cb(new Error(friendly(se)));
     try { cb(null, JSON.parse(out)); } catch { cb(new Error("Couldn't read this link.")); }
@@ -90,12 +90,15 @@ function shape(j) {
   return { title: j.title, duration: j.duration, uploader: j.uploader || j.channel || '', site: j.extractor_key,
     videos: Object.values(byH).sort((a, b) => b.h - a.h).slice(0, 8), audio: { size: aSize } };
 }
+const pending = new Map();
 function getInfo(url, cb) {
   const c = infoCache.get(url); if (c && Date.now() - c.t < 300000) return cb(null, c);
+  if (pending.has(url)) return pending.get(url).push(cb);
+  pending.set(url, [cb]);
   runInfo(url, (err, j) => {
-    if (err) return cb(err);
-    const v = { t: Date.now(), shape: shape(j), thumbnail: j.thumbnail || ((j.thumbnails || []).slice(-1)[0] || {}).url };
-    infoCache.set(url, v); cb(null, v);
+    const cbs = pending.get(url); pending.delete(url); let v;
+    if (!err) { v = { t: Date.now(), shape: shape(j), thumbnail: j.thumbnail || ((j.thumbnails || []).slice(-1)[0] || {}).url }; infoCache.set(url, v); }
+    cbs.forEach(f => err ? f(err) : f(null, v));
   });
 }
 
@@ -103,7 +106,7 @@ function getInfo(url, cb) {
 let hasAria = false;
 execFile('aria2c', ['--version'], err => { hasAria = !err && process.env.USE_ARIA2 !== 'off'; });
 function buildArgs(url, q, outTpl) {
-  const a = baseArgs().concat(['--newline', '--no-playlist', '--no-mtime', '--restrict-filenames', '-N', '16', '-o', outTpl,
+  const a = baseArgs().concat(['--newline', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '--no-mtime', '--restrict-filenames', '-N', '16', '-o', outTpl,
     '--progress-template', 'download:NEEDONE_P:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s']);
   const px = proxyFor(url); if (px) a.push('--proxy', px);
   if (q === 'mp3' || q === 'm4a') a.push('-x', '--audio-format', q, '--audio-quality', '0');
@@ -111,7 +114,7 @@ function buildArgs(url, q, outTpl) {
     const h = q === 'best' ? '' : `[height<=${q}]`;
     a.push('-f', `bv*[vcodec^=avc1]${h}+ba[ext=m4a]/b[ext=mp4]${h}/bv*${h}+ba/b${h}/best`, '--merge-output-format', 'mp4');
   }
-  if (hasAria) a.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x16 -s16 -k1M --file-allocation=none --console-log-level=warn --summary-interval=1');
+  if (hasAria) a.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x16 -s16 -k1M --max-connection-per-server=16 --min-split-size=1M --file-allocation=none --console-log-level=warn --summary-interval=1');
   a.push('--print', 'after_move:NEEDONE_FILE:%(filepath)s', url);
   return a;
 }

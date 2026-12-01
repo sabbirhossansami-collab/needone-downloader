@@ -17,3 +17,13 @@ yt-dlp self-updates on start and every 12 hours.
 
 ## Add a language
 In public/app.js add a line to L (flag + name) and a pipe-separated line to D (21 parts, same order as K).
+
+## Ads
+Edit public/ads-config.js. Slots: home_top, home_bottom, result_mid. Use adsenseClient + slot ids (Google AdSense) or paste another network's banner code under custom. Empty = no ads.
+
+## Speed
+- The site reads the link while you paste, so the result page opens instantly.
+- Server downloads with 16 parallel connections (aria2c) and merges with ffmpeg.
+- The last step (server to your device) is limited by the visitor's own internet. Deploy in a region close to your users (Render: Singapore for Bangladesh) and use a plan with real CPU and bandwidth.
+
+public/logo.png is not included in this zip. Keep your own logo.png in the public folder.
