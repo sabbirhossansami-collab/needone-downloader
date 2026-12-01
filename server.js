@@ -6,8 +6,46 @@ const COOKIES = process.env.YTDLP_COOKIES || '';
 const MAX_JOBS = +process.env.MAX_JOBS || 4, PER_IP = +process.env.PER_IP || 2, TTL = 20 * 60e3;
 const TMP = path.join(os.tmpdir(), 'needone-dl'); fs.mkdirSync(TMP, { recursive: true });
 
-const HOSTS = ['youtube.com','youtu.be','youtube-nocookie.com','vimeo.com','facebook.com','fb.watch','fb.com','instagram.com','tiktok.com','x.com','twitter.com','pinterest.com','pin.it','reddit.com','redd.it','dailymotion.com','twitch.tv','streamable.com','drive.google.com','dropbox.com','pexels.com','pixabay.com','mixkit.co','videvo.net','coverr.co','soundcloud.com','bandcamp.com','freesound.org','uppbeat.io','zapsplat.com','sonniss.com','archive.org'];
-const QUALITIES = ['2160','1440','1080','720','480','best','mp3','m4a'];
+// ---- Proxies: comma separated, e.g. http://user:pass@host:port ----
+const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
+const RES = list(process.env.RESIDENTIAL_PROXY), DC = list(process.env.DATACENTER_PROXY);
+const HARD = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|instagram\.com|facebook\.com|fb\.watch|fb\.com|tiktok\.com|x\.com|twitter\.com)$/;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function proxyFor(url) {
+  const h = new URL(url).hostname.toLowerCase();
+  const pool = HARD.test(h) ? (RES.length ? RES : DC) : (DC.length ? DC : RES);
+  return pool.length ? pick(pool) : null;
+}
+
+// ---- Supported sites (grouped, one logo per platform) ----
+const SITES = [
+  { id: 'youtube', name: 'YouTube', icon: 'youtube', color: 'FF0000', hosts: ['youtube.com', 'youtu.be', 'youtube-nocookie.com'] },
+  { id: 'facebook', name: 'Facebook', icon: 'facebook', color: '1877F2', hosts: ['facebook.com', 'fb.watch', 'fb.com'] },
+  { id: 'instagram', name: 'Instagram', icon: 'instagram', color: 'E4405F', hosts: ['instagram.com'] },
+  { id: 'tiktok', name: 'TikTok', icon: 'tiktok', color: '25F4EE', hosts: ['tiktok.com'] },
+  { id: 'x', name: 'X (Twitter)', icon: 'x', color: '9AA0A6', hosts: ['x.com', 'twitter.com'] },
+  { id: 'pinterest', name: 'Pinterest', icon: 'pinterest', color: 'E60023', hosts: ['pinterest.com', 'pin.it'] },
+  { id: 'reddit', name: 'Reddit', icon: 'reddit', color: 'FF4500', hosts: ['reddit.com', 'redd.it'] },
+  { id: 'vimeo', name: 'Vimeo', icon: 'vimeo', color: '1AB7EA', hosts: ['vimeo.com'] },
+  { id: 'dailymotion', name: 'Dailymotion', icon: 'dailymotion', color: '0066DC', hosts: ['dailymotion.com'] },
+  { id: 'twitch', name: 'Twitch', icon: 'twitch', color: '9146FF', hosts: ['twitch.tv'] },
+  { id: 'streamable', name: 'Streamable', icon: 'streamable', color: '9AA0A6', hosts: ['streamable.com'] },
+  { id: 'drive', name: 'Google Drive', icon: 'googledrive', color: '4285F4', hosts: ['drive.google.com'] },
+  { id: 'dropbox', name: 'Dropbox', icon: 'dropbox', color: '0061FF', hosts: ['dropbox.com'] },
+  { id: 'pexels', name: 'Pexels', icon: 'pexels', color: '05A081', hosts: ['pexels.com'] },
+  { id: 'pixabay', name: 'Pixabay', icon: 'pixabay', color: '2EC66D', hosts: ['pixabay.com'] },
+  { id: 'mixkit', name: 'Mixkit', icon: 'mixkit', color: '9AA0A6', hosts: ['mixkit.co'] },
+  { id: 'videvo', name: 'Videvo', icon: 'videvo', color: '9AA0A6', hosts: ['videvo.net'] },
+  { id: 'coverr', name: 'Coverr', icon: 'coverr', color: '9AA0A6', hosts: ['coverr.co'] },
+  { id: 'soundcloud', name: 'SoundCloud', icon: 'soundcloud', color: 'FF3300', hosts: ['soundcloud.com'] },
+  { id: 'bandcamp', name: 'Bandcamp', icon: 'bandcamp', color: '629AA9', hosts: ['bandcamp.com'] },
+  { id: 'freesound', name: 'Freesound', icon: 'freesound', color: '9AA0A6', hosts: ['freesound.org'] },
+  { id: 'uppbeat', name: 'Uppbeat', icon: 'uppbeat', color: '9AA0A6', hosts: ['uppbeat.io'] },
+  { id: 'zapsplat', name: 'Zapsplat', icon: 'zapsplat', color: '9AA0A6', hosts: ['zapsplat.com'] },
+  { id: 'sonniss', name: 'Sonniss', icon: 'sonniss', color: '9AA0A6', hosts: ['sonniss.com'] },
+  { id: 'archive', name: 'Internet Archive', icon: 'internetarchive', color: '9AA0A6', hosts: ['archive.org'] }
+];
+const HOSTS = SITES.flatMap(s => s.hosts);
 
 function validate(raw) {
   let u; try { u = new URL(String(raw || '').trim()); } catch { throw new Error('Paste a valid link'); }
@@ -17,41 +55,101 @@ function validate(raw) {
   if (!HOSTS.some(x => h === x || h.endsWith('.' + x))) throw new Error('This website is not supported yet');
   return u.toString();
 }
-function buildArgs(url, q, outTpl) {
-  const a = ['--newline', '--no-warnings', '--no-playlist', '--no-mtime', '--restrict-filenames', '-o', outTpl,
-    '--progress-template', 'download:NEEDONE_P:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s'];
+function friendly(se) {
+  const m = (/ERROR:\s*(.+)/.exec(se || '') || [])[1] || '';
+  if (/player response|sign in|bot|403|429|blocked|unable to download/i.test(m)) return 'The platform blocked this request. Please try again in a moment.';
+  if (/private|login|cookies/i.test(m)) return 'This video is private or needs a login.';
+  if (/unsupported url/i.test(m)) return 'This link does not point to a video.';
+  return "Couldn't read this link. Check that it is public.";
+}
+const baseArgs = () => {
+  const a = ['--no-warnings'];
+  if (process.env.YTDLP_JS !== 'off') a.push('--js-runtimes', process.env.YTDLP_JS || 'node');
   if (COOKIES && fs.existsSync(COOKIES)) a.push('--cookies', COOKIES);
+  return a;
+};
+
+// ---- Info (cached 5 min) ----
+const infoCache = new Map();
+function runInfo(url, cb, tries = 0) {
+  const px = proxyFor(url);
+  const args = baseArgs().concat(px ? ['--proxy', px] : [], ['-J', '--no-playlist', url]);
+  execFile(YT, args, { timeout: 45000, maxBuffer: 80e6 }, (err, out, se) => {
+    if (err) return tries < 2 && RES.length + DC.length > 1 ? runInfo(url, cb, tries + 1) : cb(new Error(friendly(se)));
+    try { cb(null, JSON.parse(out)); } catch { cb(new Error("Couldn't read this link.")); }
+  });
+}
+function shape(j) {
+  const f = j.formats || [], sz = x => x.filesize || x.filesize_approx || 0;
+  const bestA = f.filter(x => x.vcodec === 'none' && x.acodec && x.acodec !== 'none').sort((a, b) => (b.abr || 0) - (a.abr || 0))[0];
+  const aSize = bestA ? sz(bestA) : 0, byH = {};
+  f.filter(x => x.vcodec && x.vcodec !== 'none' && x.height).forEach(x => {
+    const s = sz(x) + (x.acodec === 'none' ? aSize : 0);
+    if (!byH[x.height] || s >= byH[x.height].size) byH[x.height] = { h: x.height, size: s };
+  });
+  return { title: j.title, duration: j.duration, uploader: j.uploader || j.channel || '', site: j.extractor_key,
+    videos: Object.values(byH).sort((a, b) => b.h - a.h).slice(0, 8), audio: { size: aSize } };
+}
+function getInfo(url, cb) {
+  const c = infoCache.get(url); if (c && Date.now() - c.t < 300000) return cb(null, c);
+  runInfo(url, (err, j) => {
+    if (err) return cb(err);
+    const v = { t: Date.now(), shape: shape(j), thumbnail: j.thumbnail || ((j.thumbnails || []).slice(-1)[0] || {}).url };
+    infoCache.set(url, v); cb(null, v);
+  });
+}
+
+// ---- Download jobs ----
+let hasAria = false;
+execFile('aria2c', ['--version'], err => { hasAria = !err && process.env.USE_ARIA2 !== 'off'; });
+function buildArgs(url, q, outTpl) {
+  const a = baseArgs().concat(['--newline', '--no-playlist', '--no-mtime', '--restrict-filenames', '-N', '16', '-o', outTpl,
+    '--progress-template', 'download:NEEDONE_P:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s']);
+  const px = proxyFor(url); if (px) a.push('--proxy', px);
   if (q === 'mp3' || q === 'm4a') a.push('-x', '--audio-format', q, '--audio-quality', '0');
   else {
     const h = q === 'best' ? '' : `[height<=${q}]`;
     a.push('-f', `bv*[vcodec^=avc1]${h}+ba[ext=m4a]/b[ext=mp4]${h}/bv*${h}+ba/b${h}/best`, '--merge-output-format', 'mp4');
   }
+  if (hasAria) a.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x16 -s16 -k1M --file-allocation=none --console-log-level=warn --summary-interval=1');
   a.push('--print', 'after_move:NEEDONE_FILE:%(filepath)s', url);
   return a;
 }
+const okQuality = q => q === 'best' || q === 'mp3' || q === 'm4a' || (/^\d{3,4}$/.test(q) && +q >= 100 && +q <= 4400);
 
 const app = express(); app.set('trust proxy', 1); app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
-const jobs = new Map();
+const jobs = new Map(), hits = new Map();
+setInterval(() => hits.clear(), 60000);
+const limited = (req, res) => { const n = (hits.get(req.ip) || 0) + 1; hits.set(req.ip, n); if (n > 40) { res.status(429).json({ error: 'Too many requests. Wait a minute.' }); return true; } };
 
-app.get('/api/sites', (_, res) => res.json({ hosts: HOSTS }));
+app.get('/api/sites', (_, res) => res.json({ sites: SITES }));
 
 app.post('/api/info', (req, res) => {
+  if (limited(req, res)) return;
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
-  const args = ['-J', '--no-playlist', '--no-warnings', url];
-  if (COOKIES && fs.existsSync(COOKIES)) args.unshift('--cookies', COOKIES);
-  execFile(YT, args, { timeout: 30000, maxBuffer: 50e6 }, (err, out) => {
-    if (err) return res.status(422).json({ error: "Couldn't read this link. Check that the video is public." });
+  getInfo(url, (err, v) => err ? res.status(422).json({ error: err.message }) : res.json(Object.assign({ thumbnail: !!v.thumbnail }, v.shape)));
+});
+
+app.get('/api/thumb', (req, res) => {
+  if (limited(req, res)) return;
+  let url; try { url = validate(req.query.url); } catch (e) { return res.status(400).send(e.message); }
+  getInfo(url, async (err, v) => {
+    if (err || !v.thumbnail) return res.status(404).send('No thumbnail found');
     try {
-      const j = JSON.parse(out);
-      res.json({ title: j.title, thumbnail: j.thumbnail, duration: j.duration, uploader: j.uploader || j.channel || '', site: j.extractor_key });
-    } catch { res.status(422).json({ error: "Couldn't read this link." }); }
+      const u = new URL(v.thumbnail);
+      if (u.protocol !== 'https:' || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(u.hostname)) throw 0;
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw 0;
+      const ct = r.headers.get('content-type') || 'image/jpeg', ext = ct.includes('png') ? 'png' : ct.includes('webp') ? 'webp' : 'jpg';
+      res.set({ 'Content-Type': ct, 'Content-Disposition': `attachment; filename="thumbnail.${ext}"` });
+      res.send(Buffer.from(await r.arrayBuffer()));
+    } catch { res.status(502).send('Could not fetch the thumbnail'); }
   });
 });
 
 app.post('/api/download', (req, res) => {
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
-  const q = QUALITIES.includes(req.body.quality) ? req.body.quality : '1080';
+  const q = String(req.body.quality || '1080'); if (!okQuality(q)) return res.status(400).json({ error: 'Bad quality' });
   const running = [...jobs.values()].filter(j => j.status === 'running');
   if (running.length >= MAX_JOBS) return res.status(503).json({ error: 'Server is busy. Try again in a minute.' });
   if (running.filter(j => j.ip === req.ip).length >= PER_IP) return res.status(429).json({ error: `Max ${PER_IP} downloads at once. Wait for one to finish.` });
@@ -62,18 +160,21 @@ app.post('/api/download', (req, res) => {
   const p = spawn(YT, buildArgs(url, q, path.join(dir, '%(title).100B [%(id)s].%(ext)s')), { windowsHide: true });
   let errTail = '';
   const onLine = l => {
+    let m;
     if (l.startsWith('NEEDONE_P:')) {
-      const [pc, sp, eta] = l.slice(10).split('|'); const n = parseFloat(pc);
-      if (!isNaN(n)) job.pct = Math.max(job.pct, Math.min(99, n));
+      const [pc, sp, eta] = l.slice(10).split('|'), n = parseFloat(pc);
+      if (!isNaN(n)) job.pct = Math.min(99, n);
       job.speed = (sp || '').trim().replace('NA', ''); job.eta = (eta || '').trim().replace('NA', ''); job.stage = 'Downloading';
+    } else if ((m = /\((\d+)%\).*?DL:(\S+).*?ETA:([^\]\s]+)/.exec(l))) { // aria2c
+      job.pct = Math.min(99, +m[1]); job.speed = m[2] + '/s'; job.eta = m[3]; job.stage = 'Downloading';
     } else if (l.startsWith('NEEDONE_FILE:')) job.file = l.slice(13).trim();
     else if (/^\[(Merger|ExtractAudio|VideoConvertor)\]/.test(l)) { job.stage = 'Finishing'; job.pct = 99; job.speed = ''; job.eta = ''; }
   };
   let buf = ''; p.stdout.on('data', d => { buf += d; const L = buf.split(/\r?\n/); buf = L.pop(); L.forEach(onLine); });
-  p.stderr.on('data', d => { errTail = (errTail + d).slice(-600); });
+  p.stderr.on('data', d => { errTail = (errTail + d).slice(-800); });
   p.on('close', code => {
     if (code === 0 && job.file && fs.existsSync(job.file)) { job.status = 'done'; job.pct = 100; job.stage = 'Ready'; job.name = path.basename(job.file); job.size = fs.statSync(job.file).size; }
-    else { job.status = 'error'; job.error = (/ERROR:\s*(.+)/.exec(errTail) || [])[1] || 'Download failed'; if (/login|sign in|private|cookies/i.test(job.error)) job.error = 'This video needs a login or is private.'; }
+    else { job.status = 'error'; job.error = friendly(errTail); }
   });
   res.json({ id });
 });
@@ -91,5 +192,7 @@ app.get('/api/jobs/:id/file', (req, res) => {
 setInterval(() => {
   for (const [id, j] of jobs) if (Date.now() - j.created > TTL && j.status !== 'running') { fs.rm(j.dir, { recursive: true, force: true }, () => {}); jobs.delete(id); }
 }, 60000);
+// keep yt-dlp fresh: sites change often
+const upd = () => execFile(YT, ['-U'], { timeout: 120000 }, () => {}); upd(); setInterval(upd, 12 * 3600e3);
 
-app.listen(PORT, () => console.log('NEEDONE Downloader running on http://localhost:' + PORT));
+app.listen(PORT, () => console.log('NEEDONE Downloader on http://localhost:' + PORT));

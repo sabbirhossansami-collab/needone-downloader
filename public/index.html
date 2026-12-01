@@ -1,132 +1,31 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NEEDONE Downloader</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2211%22%20fill%3D%22%239dff14%22%2F%3E%3Cpath%20d%3D%22M20%209v14m0%200-6-6m6%206%206-6M11%2029h18%22%20stroke%3D%22%2306210a%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEEDONE Downloader</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2211%22%20fill%3D%22%239dff14%22%2F%3E%3Cpath%20d%3D%22M20%209v14m0%200-6-6m6%206%206-6M11%2029h18%22%20stroke%3D%22%2306210a%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{--ink:#031006;--panel:#0a1c0c;--panel2:#0f2612;--line:#1d3a1a;--lime:#9dff14;--limedim:#6fb80e;--paper:#f3fbea;--mute:#86a082;--err:#ff7a6b;
---head:'Bricolage Grotesque','Hind Siliguri',sans-serif;--body:'Hind Siliguri','Segoe UI',sans-serif}
-*{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth}
-body{font-family:var(--body);color:var(--paper);background:var(--ink);min-height:100vh;line-height:1.6;
-background-image:linear-gradient(180deg,#1f3a0f 0,#0a1a07 340px,var(--ink) 760px);background-repeat:no-repeat}
-.wrap{max-width:880px;margin:0 auto;padding:0 20px}
-header{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
-.brand{display:flex;align-items:center;gap:12px;font-family:var(--head);font-weight:800;font-size:20px;letter-spacing:.02em}
-.brand img{width:40px;height:40px;border-radius:11px}
-.pill{font-size:13px;color:var(--lime);border:1px solid var(--line);border-radius:99px;padding:4px 14px;background:rgba(157,255,20,.06)}
-.hero{position:relative;padding:56px 0 36px}
-.hero svg{position:absolute;right:-30px;top:10px;width:250px;opacity:.09;pointer-events:none}
-h1{font-family:var(--head);font-weight:800;font-size:clamp(38px,7vw,66px);line-height:1.02;letter-spacing:-.02em;max-width:11em}
-.sub{margin-top:14px;color:var(--mute);font-size:18px;max-width:34em}
-.box{margin-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 30px 80px -30px rgba(157,255,20,.18)}
-.box:focus-within{border-color:var(--lime)}
-.url{width:100%;background:#050f06;border:1px solid var(--line);border-radius:12px;color:var(--paper);font:inherit;font-size:17px;padding:15px 16px;outline:none}
-.url:focus{border-color:var(--limedim)}
-.row{display:flex;gap:10px;margin-top:10px}
-select{flex:0 0 190px;background:#050f06;color:var(--paper);border:1px solid var(--line);border-radius:12px;font:inherit;padding:0 12px;height:52px}
-.go{flex:1;height:52px;border:0;border-radius:12px;background:var(--lime);color:#06210a;font:700 18px var(--head);cursor:pointer;transition:transform .12s,background .12s}
-.go:hover{background:#b4ff4a}.go:active{transform:scale(.98)}.go:disabled{opacity:.5;cursor:wait}
-:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
-.msg{min-height:22px;margin-top:10px;font-size:15px;color:var(--err)}
-.prev{display:none;gap:14px;margin-top:12px;padding:10px;background:var(--panel2);border-radius:12px;align-items:center}
-.prev.on{display:flex}
-.prev img{width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#000}
-.prev b{display:block;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.prev span{color:var(--mute);font-size:14px}
-h2{font-family:var(--head);font-size:24px;font-weight:700;margin:44px 0 14px}
-.item{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
-.item .t{display:flex;justify-content:space-between;gap:12px;align-items:center}
-.item .n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar{height:6px;border-radius:9px;background:#050f06;margin:10px 0 6px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--lime);transition:width .4s}
-.st{font-size:14px;color:var(--mute)}
-.save{background:var(--lime);color:#06210a;font:700 15px var(--head);padding:8px 18px;border-radius:10px;text-decoration:none;white-space:nowrap}
-.item.bad .st{color:var(--err)}
-.empty{color:var(--mute);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
-.sites{display:flex;flex-wrap:wrap;gap:8px}
-.sites span{font-size:14px;padding:4px 13px;border:1px solid var(--line);border-radius:99px;color:var(--mute)}
-footer{margin:56px 0 30px;padding-top:20px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
-@media(max-width:560px){.row{flex-direction:column}select{flex:none;width:100%}.prev img{width:96px}.hero svg{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
-</head>
-<body>
-<div class="wrap">
-<header><div class="brand"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="border-radius:11px"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>NEEDONE</div><div class="pill">Free for the community</div></header>
-
-<section class="hero">
-<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#9dff14" d="M8 28 36 10l6 4-14 36 12 12-10 28-20-14z"/><path fill="#fff" d="M46 18l30 17v34L50 56z"/><path fill="#9dff14" d="M50 64l24 8-26 20z"/></svg>
-<h1>Paste a link. Get the file.</h1>
-<p class="sub">লিংক পেস্ট করুন, কোয়ালিটি বেছে নিন, ফাইল নামান। ভিডিও, অডিও আর ফ্রি রিসোর্স এক জায়গায়।</p>
-
-<div class="box">
-<input id="url" class="url" type="url" placeholder="Paste a link here" autocomplete="off" aria-label="Video link">
-<div class="prev" id="prev"><img id="pimg" alt=""><div><b id="ptitle"></b><span id="pmeta"></span></div></div>
-<div class="row">
-<select id="q" aria-label="Quality">
-<option value="2160">4K (2160p)</option><option value="1440">2K (1440p)</option><option value="1080" selected>Full HD (1080p)</option><option value="720">HD (720p)</option><option value="480">SD (480p)</option><option value="best">Best available</option><option value="mp3">Audio, MP3</option><option value="m4a">Audio, M4A</option>
-</select>
-<button id="go" class="go">Download</button>
-</div>
-<div class="msg" id="msg" role="alert"></div>
-</div>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head><body>
+<div id="hdr"></div>
+<main>
+<section id="home">
+ <div class="hero"><div class="wrap">
+  <div id="plat" class="plat" hidden></div>
+  <h1 id="h1" data-i="h1"></h1><p class="sub" data-i="sub"></p>
+  <div class="box">
+   <div class="inw"><input id="url" class="url" type="url" data-ph="ph" autocomplete="off" aria-label="Link">
+    <button id="pasteBtn" class="paste" aria-label="Paste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></button></div>
+   <button id="go" class="go" data-i="go"></button>
+  </div>
+  <div id="msg" class="msg" role="alert"></div>
+ </div></div>
+ <div class="wrap">
+  <div class="feats" id="feats"></div>
+  <h2 data-i="sites"></h2><div class="sites" id="sites"></div>
+ </div>
 </section>
-
-<section><h2>Your downloads</h2><div id="list"><div class="empty">Nothing yet. Paste a link above to start.</div></div></section>
-<section><h2>Supported sites</h2><div class="sites" id="sites"></div></section>
-<footer>Files stay on the server for 20 minutes, then they are deleted. Download only content you have the right to use.</footer>
-</div>
-
-<script>
-const $=id=>document.getElementById(id);
-const list=$('list'),msg=$('msg');let first=true,t;
-const fmt=s=>s?(Math.floor(s/3600)?Math.floor(s/3600)+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0'):'';
-const mb=b=>b>1e9?(b/1e9).toFixed(2)+' GB':(b/1e6).toFixed(1)+' MB';
-const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j});
-
-fetch('/api/sites').then(r=>r.json()).then(j=>{$('sites').innerHTML=j.hosts.map(h=>`<span>${h}</span>`).join('')}).catch(()=>{});
-
-$('url').addEventListener('input',()=>{
-  clearTimeout(t);msg.textContent='';$('prev').classList.remove('on');
-  const v=$('url').value.trim();if(!/^https?:\/\//i.test(v))return;
-  t=setTimeout(()=>api('/api/info',{url:v}).then(j=>{
-    $('pimg').src=j.thumbnail||'';$('ptitle').textContent=j.title||'';$('pmeta').textContent=[j.uploader,fmt(j.duration)].filter(Boolean).join('  |  ');$('prev').classList.add('on');
-  }).catch(()=>{}),500);
-});
-$('url').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
-
-$('go').onclick=async()=>{
-  const url=$('url').value.trim();msg.textContent='';
-  if(!url){msg.textContent='Paste a link first.';return}
-  $('go').disabled=true;
-  try{
-    const {id}=await api('/api/download',{url,quality:$('q').value});
-    const title=$('ptitle').textContent||url;
-    if(first){list.innerHTML='';first=false}
-    const el=document.createElement('div');el.className='item';
-    el.innerHTML=`<div class="t"><div class="n"></div><span class="act"></span></div><div class="bar"><i></i></div><div class="st">Starting</div>`;
-    el.querySelector('.n').textContent=title;list.prepend(el);
-    $('url').value='';$('prev').classList.remove('on');
-    poll(id,el);
-  }catch(e){msg.textContent=e.message}
-  $('go').disabled=false;
-};
-
-function poll(id,el){
-  const bar=el.querySelector('i'),st=el.querySelector('.st');
-  const tick=()=>api('/api/jobs/'+id).then(j=>{
-    bar.style.width=j.pct+'%';
-    if(j.status==='running'){st.textContent=[j.stage,Math.round(j.pct)+'%',j.speed,j.eta&&'ETA '+j.eta].filter(Boolean).join('  |  ');setTimeout(tick,900)}
-    else if(j.status==='done'){st.textContent='Ready, '+mb(j.size);el.querySelector('.act').innerHTML=`<a class="save" href="/api/jobs/${id}/file" download>Save file</a>`}
-    else{el.classList.add('bad');st.textContent=j.error}
-  }).catch(e=>{el.classList.add('bad');st.textContent=e.message});
-  tick();
-}
-</script>
-</body>
-</html>
+<section id="result" class="wrap" hidden></section>
+</main>
+<div id="ftr"></div>
+<script src="/app.js"></script>
+</body></html>
