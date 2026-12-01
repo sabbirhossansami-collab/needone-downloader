@@ -3,7 +3,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), crypto = r
 
 const PORT = process.env.PORT || 3000, YT = process.env.YTDLP_PATH || 'yt-dlp';
 const COOKIES = process.env.YTDLP_COOKIES || '';
-const MAX_JOBS = +process.env.MAX_JOBS || 4, PER_IP = +process.env.PER_IP || 2, TTL = 20 * 60e3;
+const MAX_JOBS = +process.env.MAX_JOBS || 4, PER_IP = +process.env.PER_IP || 3, TTL = 20 * 60e3;
 const TMP = path.join(os.tmpdir(), 'needone-dl'); fs.mkdirSync(TMP, { recursive: true });
 
 // ---- Proxies: comma separated, e.g. http://user:pass@host:port ----
@@ -30,7 +30,7 @@ const SITES = [
   { id: 'dailymotion', name: 'Dailymotion', icon: 'dailymotion', color: '0066DC', hosts: ['dailymotion.com'] },
   { id: 'twitch', name: 'Twitch', icon: 'twitch', color: '9146FF', hosts: ['twitch.tv'] },
   { id: 'streamable', name: 'Streamable', icon: 'streamable', color: '9AA0A6', hosts: ['streamable.com'] },
-  { id: 'drive', name: 'Google Drive', icon: 'googledrive', color: '4285F4', hosts: ['drive.google.com'] },
+  { id: 'drive', name: 'Google Drive', icon: 'googledrive', color: '4285F4', hosts: ['drive.google.com', 'drive.usercontent.google.com', 'docs.google.com'] },
   { id: 'dropbox', name: 'Dropbox', icon: 'dropbox', color: '0061FF', hosts: ['dropbox.com'] },
   { id: 'pexels', name: 'Pexels', icon: 'pexels', color: '05A081', hosts: ['pexels.com'] },
   { id: 'pixabay', name: 'Pixabay', icon: 'pixabay', color: '2EC66D', hosts: ['pixabay.com'] },
@@ -103,10 +103,13 @@ function getInfo(url, cb) {
 }
 
 // ---- Download jobs ----
+// One yt-dlp process does BOTH jobs: it reads the video info AND starts downloading (speculatively, at the
+// moment the link is pasted). Jobs are shared by (link, quality), so the same link is instant the 2nd time.
+const SPEC = process.env.SPECULATIVE !== 'off';
 let hasAria = false;
 execFile('aria2c', ['--version'], err => { hasAria = !err && process.env.USE_ARIA2 !== 'off'; });
 function buildArgs(url, q, outTpl) {
-  const a = baseArgs().concat(['--newline', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '--no-mtime', '--restrict-filenames', '-N', '16', '-o', outTpl,
+  const a = baseArgs().concat(['--newline', '--progress', '--print-json', '--no-simulate', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '-N', '16', '--no-mtime', '--restrict-filenames', '-o', outTpl,
     '--progress-template', 'download:NEEDONE_P:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s']);
   const px = proxyFor(url); if (px) a.push('--proxy', px);
   if (q === 'mp3' || q === 'm4a') a.push('-x', '--audio-format', q, '--audio-quality', '0');
@@ -120,18 +123,71 @@ function buildArgs(url, q, outTpl) {
 }
 const okQuality = q => q === 'best' || q === 'mp3' || q === 'm4a' || (/^\d{3,4}$/.test(q) && +q >= 100 && +q <= 4400);
 
+const jobs = new Map(), byKey = new Map();
+const running = () => [...jobs.values()].filter(j => j.status === 'running');
+function diskBytes(dir) { // real bytes written so far (blocks, not sparse length), works with yt-dlp and aria2c
+  let n = 0; try { for (const f of fs.readdirSync(dir)) { const st = fs.statSync(path.join(dir, f)); n += st.blocks ? st.blocks * 512 : st.size; } } catch {}
+  return n;
+}
+function startJob(url, q, ip) {
+  const key = url + '|' + q, id = crypto.randomBytes(8).toString('hex'), dir = path.join(TMP, id); fs.mkdirSync(dir);
+  const job = { id, key, ip, dir, status: 'running', stage: 'Starting', pct: 0, speed: '', eta: '', file: null, created: Date.now(), t0: Date.now(), error: '', total: 0 };
+  job.infoP = new Promise((ok, no) => { job.okInfo = ok; job.noInfo = no; }); job.infoP.catch(() => {});
+  jobs.set(id, job); byKey.set(key, id);
+  const p = spawn(YT, buildArgs(url, q, path.join(dir, '%(title).100B [%(id)s].%(ext)s')), { windowsHide: true });
+  let errTail = '', buf = '';
+  const onLine = l => {
+    let m;
+    if (l[0] === '{') {
+      try {
+        const j = JSON.parse(l);
+        const v = { t: Date.now(), shape: shape(j), thumbnail: j.thumbnail || ((j.thumbnails || []).slice(-1)[0] || {}).url };
+        infoCache.set(url, v); job.tInfo = Date.now();
+        job.total = (j.requested_formats || [j]).reduce((n, x) => n + (x.filesize || x.filesize_approx || 0), 0);
+        job.okInfo(v);
+      } catch {}
+    } else if (l.startsWith('NEEDONE_P:')) {
+      const [pc, sp, eta] = l.slice(10).split('|'), n = parseFloat(pc);
+      if (!isNaN(n)) job.pct = Math.min(99, n);
+      job.speed = (sp || '').trim().replace('NA', ''); job.eta = (eta || '').trim().replace('NA', ''); job.stage = 'Downloading';
+    } else if ((m = /\((\d+)%\).*?DL:(\S+).*?ETA:([^\]\s]+)/.exec(l))) { job.pct = Math.min(99, +m[1]); job.speed = m[2] + '/s'; job.eta = m[3]; job.stage = 'Downloading'; }
+    else if (l.startsWith('NEEDONE_FILE:')) job.file = l.slice(13).trim();
+    else if (/^\[(Merger|ExtractAudio|VideoConvertor)\]/.test(l)) { job.stage = 'Finishing'; job.pct = 99; job.speed = ''; job.eta = ''; }
+  };
+  p.stdout.on('data', d => { buf += d; const L = buf.split(/\r?\n/); buf = L.pop(); L.forEach(onLine); });
+  p.stderr.on('data', d => { errTail = (errTail + d).slice(-800); });
+  p.on('close', code => {
+    const now = Date.now();
+    if (code === 0 && job.file && fs.existsSync(job.file)) {
+      job.status = 'done'; job.pct = 100; job.stage = 'Ready'; job.name = path.basename(job.file); job.size = fs.statSync(job.file).size;
+      console.log(`[job] ${key} extract=${(((job.tInfo || now) - job.t0) / 1000).toFixed(1)}s total=${((now - job.t0) / 1000).toFixed(1)}s size=${(job.size / 1e6).toFixed(1)}MB`);
+    } else {
+      job.status = 'error'; job.error = friendly(errTail); byKey.delete(key); job.noInfo(new Error(job.error));
+      console.log(`[job] ${key} FAILED: ${errTail.slice(-200).replace(/\s+/g, ' ')}`);
+    }
+  });
+  return job;
+}
+
 const app = express(); app.set('trust proxy', 1); app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
-const jobs = new Map(), hits = new Map();
-setInterval(() => hits.clear(), 60000);
+const drive = require('./drive')(app);
+const hits = new Map(); setInterval(() => hits.clear(), 60000);
 const limited = (req, res) => { const n = (hits.get(req.ip) || 0) + 1; hits.set(req.ip, n); if (n > 40) { res.status(429).json({ error: 'Too many requests. Wait a minute.' }); return true; } };
+const sendInfo = (res, v) => res.json(Object.assign({ thumbnail: !!v.thumbnail }, v.shape));
 
 app.get('/api/sites', (_, res) => res.json({ sites: SITES }));
 
 app.post('/api/info', (req, res) => {
   if (limited(req, res)) return;
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
-  getInfo(url, (err, v) => err ? res.status(422).json({ error: err.message }) : res.json(Object.assign({ thumbnail: !!v.thumbnail }, v.shape)));
+  if (drive.isDrive(url)) return drive.info(req, res, url);
+  const c = infoCache.get(url); if (c && Date.now() - c.t < 300000) return sendInfo(res, c);
+  const ex = jobs.get(byKey.get(url + '|1080')); let p;
+  if (ex && ex.status !== 'error') p = ex.infoP;
+  else if (SPEC && running().length < MAX_JOBS && running().filter(j => j.ip === req.ip).length < PER_IP) p = startJob(url, '1080', req.ip).infoP;
+  if (p) return p.then(v => sendInfo(res, v)).catch(e => res.status(422).json({ error: e.message }));
+  getInfo(url, (err, v) => err ? res.status(422).json({ error: err.message }) : sendInfo(res, v));
 });
 
 app.get('/api/thumb', (req, res) => {
@@ -152,39 +208,26 @@ app.get('/api/thumb', (req, res) => {
 
 app.post('/api/download', (req, res) => {
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
+  if (drive.isDrive(url)) return res.status(400).json({ error: 'Use the Drive download button.' });
   const q = String(req.body.quality || '1080'); if (!okQuality(q)) return res.status(400).json({ error: 'Bad quality' });
-  const running = [...jobs.values()].filter(j => j.status === 'running');
-  if (running.length >= MAX_JOBS) return res.status(503).json({ error: 'Server is busy. Try again in a minute.' });
-  if (running.filter(j => j.ip === req.ip).length >= PER_IP) return res.status(429).json({ error: `Max ${PER_IP} downloads at once. Wait for one to finish.` });
-
-  const id = crypto.randomBytes(8).toString('hex'), dir = path.join(TMP, id); fs.mkdirSync(dir);
-  const job = { id, ip: req.ip, dir, status: 'running', stage: 'Starting', pct: 0, speed: '', eta: '', file: null, created: Date.now(), error: '' };
-  jobs.set(id, job);
-  const p = spawn(YT, buildArgs(url, q, path.join(dir, '%(title).100B [%(id)s].%(ext)s')), { windowsHide: true });
-  let errTail = '';
-  const onLine = l => {
-    let m;
-    if (l.startsWith('NEEDONE_P:')) {
-      const [pc, sp, eta] = l.slice(10).split('|'), n = parseFloat(pc);
-      if (!isNaN(n)) job.pct = Math.min(99, n);
-      job.speed = (sp || '').trim().replace('NA', ''); job.eta = (eta || '').trim().replace('NA', ''); job.stage = 'Downloading';
-    } else if ((m = /\((\d+)%\).*?DL:(\S+).*?ETA:([^\]\s]+)/.exec(l))) { // aria2c
-      job.pct = Math.min(99, +m[1]); job.speed = m[2] + '/s'; job.eta = m[3]; job.stage = 'Downloading';
-    } else if (l.startsWith('NEEDONE_FILE:')) job.file = l.slice(13).trim();
-    else if (/^\[(Merger|ExtractAudio|VideoConvertor)\]/.test(l)) { job.stage = 'Finishing'; job.pct = 99; job.speed = ''; job.eta = ''; }
-  };
-  let buf = ''; p.stdout.on('data', d => { buf += d; const L = buf.split(/\r?\n/); buf = L.pop(); L.forEach(onLine); });
-  p.stderr.on('data', d => { errTail = (errTail + d).slice(-800); });
-  p.on('close', code => {
-    if (code === 0 && job.file && fs.existsSync(job.file)) { job.status = 'done'; job.pct = 100; job.stage = 'Ready'; job.name = path.basename(job.file); job.size = fs.statSync(job.file).size; }
-    else { job.status = 'error'; job.error = friendly(errTail); }
-  });
-  res.json({ id });
+  const ex = jobs.get(byKey.get(url + '|' + q)); if (ex && ex.status !== 'error') return res.json({ id: ex.id });   // already running or ready: reuse
+  const r = running();
+  if (r.length >= MAX_JOBS) return res.status(503).json({ error: 'Server is busy. Try again in a minute.' });
+  if (r.filter(j => j.ip === req.ip).length >= PER_IP) return res.status(429).json({ error: `Max ${PER_IP} downloads at once. Wait for one to finish.` });
+  res.json({ id: startJob(url, q, req.ip).id });
 });
 
 app.get('/api/jobs/:id', (req, res) => {
   const j = jobs.get(req.params.id); if (!j) return res.status(404).json({ error: 'Expired. Start the download again.' });
-  const { status, stage, pct, speed, eta, error, name, size } = j; res.json({ status, stage, pct, speed, eta, error, name, size });
+  let { pct, speed } = j;
+  if (j.status === 'running' && j.stage !== 'Finishing') {       // progress from the disk: always works, with or without aria2c
+    const b = diskBytes(j.dir), now = Date.now();
+    if (j.lb !== undefined && now > j.lt && b >= j.lb) j.sp = (b - j.lb) / ((now - j.lt) / 1000);
+    j.lb = b; j.lt = now; j.bytes = b;
+    if (j.total > 0) pct = Math.min(99, b / j.total * 100);
+    if (j.sp) speed = (j.sp / 1e6).toFixed(1) + ' MB/s';
+  }
+  res.json({ status: j.status, stage: j.stage, pct, speed, eta: j.eta, error: j.error, name: j.name, size: j.size, bytes: j.bytes || 0 });
 });
 app.get('/api/jobs/:id/file', (req, res) => {
   const j = jobs.get(req.params.id);
@@ -193,9 +236,13 @@ app.get('/api/jobs/:id/file', (req, res) => {
 });
 
 setInterval(() => {
-  for (const [id, j] of jobs) if (Date.now() - j.created > TTL && j.status !== 'running') { fs.rm(j.dir, { recursive: true, force: true }, () => {}); jobs.delete(id); }
+  for (const [id, j] of jobs) if (Date.now() - j.created > TTL && j.status !== 'running') {
+    fs.rm(j.dir, { recursive: true, force: true }, () => {}); jobs.delete(id); if (byKey.get(j.key) === id) byKey.delete(j.key);
+  }
 }, 60000);
-// keep yt-dlp fresh: sites change often
-const upd = () => execFile(YT, ['-U'], { timeout: 120000 }, () => {}); upd(); setInterval(upd, 12 * 3600e3);
+// keep yt-dlp fresh (pip install): sites change often
+const upd = () => { if (!process.env.YTDLP_PATH) execFile('pip3', ['install', '-U', '--break-system-packages', 'yt-dlp[default]'], { timeout: 180000 }, () => {}); };
+upd(); setInterval(upd, 12 * 3600e3);
+execFile(YT, ['--version'], () => {});   // warm up
 
 app.listen(PORT, () => console.log('NEEDONE Downloader on http://localhost:' + PORT));

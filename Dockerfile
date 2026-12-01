@@ -1,6 +1,7 @@
 FROM node:20-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg aria2 python3 curl ca-certificates && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp && chmod +x /usr/local/bin/yt-dlp
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg aria2 python3 python3-pip curl ca-certificates && rm -rf /var/lib/apt/lists/*
+# pip install (not the single-file binary): starts faster and includes the YouTube JS challenge solver
+RUN pip3 install --no-cache-dir --break-system-packages -U "yt-dlp[default]"
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev

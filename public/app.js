@@ -28,6 +28,7 @@ en:{h:'Frequently Asked Questions',q:[
 ['How do I download 1080p, 2K or 4K videos?','The result page lists every available quality with its file size. Pick 1080p, 1440p (2K) or 2160p (4K) if the video offers it. Higher qualities are bigger files, so they take longer on slow internet.'],
 ['Can I download only the audio?','Yes. Use Download audio for M4A, or choose MP3 in the formats list.'],
 ['Can I save the thumbnail?','Yes. Press Download thumbnail on the result page to save the cover image.'],
+['Can I download from Google Drive?','Yes. Paste the file link. Files shared with “Anyone with the link” download directly. For a private file, sign in with a Google account that has access when asked. Folders are not supported.'],
 ['Does NEEDONE store my downloads?','Files stay on the server for 20 minutes so your download can finish, then they are deleted automatically.'],
 ['Which sites are supported?','YouTube, Facebook, Instagram, TikTok, X, Pinterest, Reddit, Vimeo and many resource sites. See the Supported sites list on this page.']]},
 bn:{h:'সাধারণ প্রশ্নোত্তর',q:[
@@ -38,18 +39,27 @@ bn:{h:'সাধারণ প্রশ্নোত্তর',q:[
 ['1080p, 2K বা 4K ভিডিও কীভাবে নামাব?','রেজাল্ট পেজে ভিডিওর সব কোয়ালিটি ফাইলের সাইজসহ দেখানো থাকে। ভিডিওতে থাকলে 1080p, 1440p (2K) বা 2160p (4K) বেছে নিন। বেশি কোয়ালিটির ফাইল বড় হয়, তাই ধীর ইন্টারনেটে বেশি সময় লাগে।'],
 ['শুধু অডিও নামানো যাবে?','হ্যাঁ। Download audio চাপলে M4A পাবেন, আর ফরম্যাট লিস্ট থেকে MP3-ও নিতে পারেন।'],
 ['থাম্বনেইল সেভ করা যাবে?','হ্যাঁ। রেজাল্ট পেজে Download thumbnail চাপলে কভার ছবিটা সেভ হবে।'],
+['Google Drive থেকে ডাউনলোড করা যায়?','হ্যাঁ। ফাইলের লিংক পেস্ট করুন। “Anyone with the link” শেয়ার করা ফাইল সরাসরি নামে। প্রাইভেট ফাইলের জন্য, চাইলে, অ্যাক্সেস আছে এমন Google অ্যাকাউন্ট দিয়ে সাইন ইন করুন। ফোল্ডার সাপোর্ট করে না।'],
 ['আমার ডাউনলোড কি সার্ভারে জমা থাকে?','ডাউনলোড শেষ করার জন্য ফাইল সার্ভারে ২০ মিনিট থাকে, তারপর নিজে থেকেই মুছে যায়।'],
 ['কোন কোন সাইট সাপোর্ট করে?','YouTube, Facebook, Instagram, TikTok, X, Pinterest, Reddit, Vimeo আর অনেক রিসোর্স সাইট। এই পেজের Supported sites লিস্ট দেখুন।']]}};
 
+const SV={link:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',clip:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>',cloud:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 17 12 21 16 17"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/></svg>'};
+const HT={en:{h:'How to Download',s:'Download any video in just three simple steps',st:[['Copy the URL','Copy the video link from the website you want to download from.'],['Paste & Download','Paste the link into the box at the top and press the Download button.'],['Choose Quality','Pick the format and quality you want, then save the file to your device.']]},
+bn:{h:'কীভাবে ডাউনলোড করবেন',s:'মাত্র তিনটা সহজ ধাপে যেকোনো ভিডিও ডাউনলোড করুন',st:[['লিংক কপি করুন','যে সাইট থেকে নামাতে চান সেখান থেকে ভিডিওর লিংক কপি করুন।'],['পেস্ট করে ডাউনলোড চাপুন','উপরের বক্সে লিংক পেস্ট করে Download বাটনে চাপুন।'],['কোয়ালিটি বেছে নিন','পছন্দের ফরম্যাট আর কোয়ালিটি বেছে ফাইলটা ডিভাইসে সেভ করুন।']]}};
+const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2}):null;
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 let lang=ls.get('lang')||(navigator.language||'en').slice(0,2);if(!L[lang])lang='en';
 const t=k=>(T[lang]||T.en)[k];
-const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j});
+const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||'Something went wrong');e.code=j.code;e.signin=j.canSignIn;throw e}return j});
 const flag=c=>`<img class="flag" src="https://flagcdn.com/w40/${c}.png" alt="" width="22" height="16">`;
 const mb=b=>!b?'':b>1e9?(b/1e9).toFixed(2)+' GB':Math.max(1,b/1e6).toFixed(1)+' MB';
 const dur=s=>s?(s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s%3600/60)).padStart(s>=3600?2:1,'0')+':'+String(Math.floor(s%60)).padStart(2,'0'):'';
+const BN={INVALID_LINK:'এটা সঠিক Google Drive ফাইলের লিংক মনে হচ্ছে না।',FOLDER:'ফোল্ডার ডাউনলোড করা যায় না। ভেতরের একটা ফাইল খুলে তার লিংক দিন।',NATIVE_DOC:'এটা Google Docs/Sheets/Slides ফাইল, মিডিয়া ফাইল না।',PRIVATE:'ফাইলটা প্রাইভেট বা সীমাবদ্ধ। যে Google অ্যাকাউন্টের অ্যাক্সেস আছে সেটা দিয়ে সাইন ইন করুন।',NO_ACCESS:'এই Google অ্যাকাউন্টে ফাইলটা খোলার অনুমতি নেই। ফাইলের মালিকের কাছে অ্যাক্সেস চান।',DOWNLOAD_DISABLED:'ফাইলের মালিক এই ফাইলের ডাউনলোড বন্ধ করে রেখেছেন।',NOT_FOUND:'ফাইল পাওয়া যায়নি। ফাইলটা মুছে ফেলা হয়েছে বা লিংক ভুল।',RATE_LIMIT:'Google এখন এই ফাইলের ডাউনলোড সীমিত করে রেখেছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',AUTH_EXPIRED:'Google সাইন-ইনের মেয়াদ শেষ। আবার সাইন ইন করুন।',NETWORK:'Google Drive-এ পৌঁছানো যাচ্ছে না। আবার চেষ্টা করুন।'};
+const errText=e=>(lang==='bn'&&BN[e.code])||e.message;
+const showErr=(el,e,v)=>{el.innerHTML=esc(errText(e))+(e.signin?' <a class="signin" href="/auth/google" id="sgn">Sign in with Google</a>':'');const a=el.querySelector('#sgn');if(a)a.onclick=()=>{try{sessionStorage.setItem('pend',v||'')}catch{}}};
+window.ficon=i=>{i.outerHTML='<div class="fileico">📄</div>'};
 const validUrl=v=>/^https?:\/\/\S+\.\S+/.test(v);
 let SITES=[],curSite=null,lastResult=null,pre=null;
 
@@ -71,16 +81,18 @@ function applyLang(){
   const lb=$('#lb');if(lb)lb.innerHTML=flag(L[lang][0])+'<span>'+lang.toUpperCase()+'</span>▾';
   document.querySelectorAll('#lm button').forEach(b=>b.classList.toggle('on',b.dataset.l===lang));
   const f=$('#feats');if(f)f.innerHTML=[['⚡','fast'],['🔒','safe'],['🎬','fmts'],['♾️','free']].map(([i,k])=>`<div class="feat"><i>${i}</i>${t(k)}</div>`).join('');
+  const hw=$('#how');if(hw){const H=HT[lang]||HT.en,ic=['link','clip','cloud'];hw.innerHTML=`<h2 class="c">${H.h}</h2><p class="how-s">${H.s}</p><div class="how">${H.st.map(([a,b],i)=>`<div class="step" style="--d:${i*130}ms"><div class="num">${i+1}</div><h3>${SV[ic[i]]}${a}</h3><p>${b}</p></div>`).join('')}</div>`;hw.querySelectorAll('.step').forEach(e=>io?io.observe(e):e.classList.add('in'))}
   const q=$('#faq');if(q){const F=FAQ[lang]||FAQ.en;q.innerHTML=`<h2>${F.h}</h2>`+F.q.map(([a,b])=>`<details class="faq"><summary>${a}</summary><p>${b}</p></details>`).join('')}
   setSite(curSite);if(lastResult)renderResult(lastResult.j,lastResult.v);
 }
 function shell(){
   $('#hdr').innerHTML=`<header class="top"><div class="wrap bar"><a class="brand" href="/"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>NEEDONE Downloader</a><nav><a href="/" data-i="home"></a><a href="/blog.html" data-i="blog"></a>
   <div class="lang"><button id="lb" class="chip" aria-haspopup="true"></button><div id="lm" class="menu" hidden>${Object.entries(L).map(([c,[f,n]])=>`<button data-l="${c}">${flag(f)}<span>${n}</span><em>${c.toUpperCase()}</em></button>`).join('')}</div></div>
-  <button id="th" class="chip" aria-label="Theme"></button></nav></div></header>`;
+  <button id="gb" class="chip" hidden></button><button id="th" class="chip" aria-label="Theme"></button></nav></div></header>`;
   $('#ftr').innerHTML=`<footer><div class="wrap"><div class="brand"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>NEEDONE Downloader</div><p>© NEEDONE</p></div></footer>`;
   const setT=x=>{document.documentElement.dataset.theme=x;$('#th').textContent=x==='dark'?'☾':'☀';ls.set('theme',x)};
   setT(ls.get('theme')||'dark');$('#th').onclick=()=>setT(document.documentElement.dataset.theme==='dark'?'light':'dark');
+  fetch('/api/auth/status').then(r=>r.json()).then(a=>{if(a.signedIn){const g=$('#gb');g.hidden=false;g.textContent='G ✓';g.title=(a.email||'Google')+' (sign out)';g.onclick=()=>fetch('/auth/logout',{method:'POST'}).then(()=>location.reload())}}).catch(()=>{});
   $('#lb').onclick=e=>{e.stopPropagation();$('#lm').hidden=!$('#lm').hidden};
   document.addEventListener('click',()=>{$('#lm').hidden=true});
   $('#lm').onclick=e=>{const b=e.target.closest('button');if(b){lang=b.dataset.l;ls.set('lang',lang);applyLang()}};
@@ -108,12 +120,14 @@ function home(){
   $('#pasteBtn').onclick=async()=>{try{url.value=(await navigator.clipboard.readText()).trim();url.focus();prefetch()}catch{msg.textContent='Allow clipboard access, or press Ctrl+V.'}};
   url.addEventListener('keydown',e=>{if(e.key==='Enter')start()});
   go.onclick=start;
+  if(location.search.includes('auth_error'))msg.textContent='Google sign-in failed. Please try again.';
+  try{const pend=sessionStorage.getItem('pend');if(pend&&location.search.includes('signed')){sessionStorage.removeItem('pend');url.value=pend;setTimeout(start,60)}}catch{}
   async function start(){
     const v=url.value.trim();msg.textContent='';
     if(!validUrl(v)){msg.textContent=v?'Paste a valid link':'';url.focus();return}
     go.classList.add('busy');$('#home').hidden=true;$('#result').hidden=false;skeleton();scrollTo(0,0);
     try{const j=await(pre&&pre.v===v?pre.p:api('/api/info',{url:v}));lastResult={j,v};renderResult(j,v)}
-    catch(e){pre=null;$('#result').hidden=true;$('#home').hidden=false;msg.textContent=e.message}
+    catch(e){pre=null;$('#result').hidden=true;$('#home').hidden=false;showErr(msg,e,v)}
     go.classList.remove('busy');
   }
 }
@@ -124,6 +138,7 @@ function skeleton(){
 
 // ---- result page ----
 function renderResult(j,v){
+  if(j.kind==='file')return renderFile(j,v);
   const q=j.videos.find(x=>x.h<=1080)||j.videos[j.videos.length-1],site=(j.site||'').toUpperCase(),su=encodeURIComponent(location.origin);
   const sh=[['facebook','1877F2','https://www.facebook.com/sharer/sharer.php?u='+su],['x','ffffff','https://twitter.com/intent/tweet?url='+su],['whatsapp','25D366','https://wa.me/?text='+su],['telegram','26A5E4','https://t.me/share/url?url='+su]];
   $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
@@ -132,19 +147,39 @@ function renderResult(j,v){
   <div class="share">${t('share')} ${sh.map(([n,c,u])=>`<button data-u="${u}" aria-label="${n}"><img src="https://cdn.simpleicons.org/${n}/${c}" alt=""></button>`).join('')}<button data-copy aria-label="Copy link">🔗</button></div>
   ${j.thumbnail?`<button class="ghost" id="thb">${t('thumb')}</button>`:''}</div></div>
   <div class="card"><b>⚡ ${t('quick')}</b><div class="q">
-   ${q?`<button class="dlb qb" data-q="${q.h}"><span class="bt">${t('qv')}<small>${q.h}P · MP4${q.size?' · '+mb(q.size):''}</small></span></button>`:''}
+   ${q?`<button class="dlb qb" data-q="1080"><span class="bt">${t('qv')}<small>${q.h}P · MP4${q.size?' · '+mb(q.size):''}</small></span></button>`:''}
    <button class="dlb qb a" data-q="m4a"><span class="bt">${t('qa')}<small>M4A${j.audio.size?' · '+mb(j.audio.size):''}</small></span></button></div></div>
   <div data-ad="result_mid"></div>
   <h2 style="margin-top:26px">${t('all')}</h2><div class="card">
    ${j.videos.map(x=>row(x.h+'p','MP4'+(x.size?' · '+mb(x.size):''),x.h)).join('')}
    ${row('MP3','Audio','mp3')}${row('M4A','Audio'+(j.audio.size?' · '+mb(j.audio.size):''),'m4a')}</div><div id="rmsg" class="msg" role="alert"></div>`;
   bindBack();fillAds($('#result'));
+  wire(j,v);
+}
+const shareHtml=()=>{const su=encodeURIComponent(location.origin);return t('share')+' '+[['facebook','1877F2','https://www.facebook.com/sharer/sharer.php?u='+su],['x','ffffff','https://twitter.com/intent/tweet?url='+su],['whatsapp','25D366','https://wa.me/?text='+su],['telegram','26A5E4','https://t.me/share/url?url='+su]].map(([n,c,u])=>`<button data-u="${u}" aria-label="${n}"><img src="https://cdn.simpleicons.org/${n}/${c}" alt=""></button>`).join('')+'<button data-copy aria-label="Copy link">🔗</button>'};
+function wire(j,v){
   $('#result').onclick=e=>{
-    const d=e.target.closest('.dlb');if(d)return dl(d,d.dataset.q,v);
+    const d=e.target.closest('.dlb');if(d)return d.dataset.file?dlFile(d,j,v):dl(d,d.dataset.q,v);
     const s=e.target.closest('[data-u]');if(s)return window.open(s.dataset.u,'_blank','noopener');
     if(e.target.closest('[data-copy]'))navigator.clipboard.writeText(location.origin).catch(()=>{});
     if(e.target.closest('#thb'))thumb(v);
   };
+}
+function renderFile(j,v){
+  $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
+  <div class="card vid"><div class="th"><img src="${esc(j.thumbnail)}" alt="" onerror="ficon(this)"></div>
+  <div><span class="badge">GOOGLE DRIVE</span><h2 class="ttl">${esc(j.title||'')}</h2><div class="meta">${[j.mime,mb(j.size)].filter(Boolean).map(esc).join(' · ')}</div><div class="share">${shareHtml()}</div></div></div>
+  <div class="card"><b>⚡ ${t('quick')}</b><div class="q one"><button class="dlb qb" data-file="1"><span class="bt">${t('save')}<small>${j.size?mb(j.size):'Original file'}</small></span></button></div></div>
+  <div data-ad="result_mid"></div><div id="rmsg" class="msg" role="alert"></div>`;
+  bindBack();fillAds($('#result'));wire(j,v);
+}
+async function dlFile(btn,j,v){
+  if(btn.dataset.busy)return;btn.dataset.busy=1;btn.classList.add('busy');
+  const bt=btn.querySelector('.bt'),orig=bt.innerHTML,m=$('#rmsg');m.textContent='';
+  try{await api('/api/info',{url:v});   // re-check access first, so problems show a clear message instead of a failed download
+    const a=document.createElement('a');a.href='/api/drive/'+j.id+'/file'+(j.rk?'?rk='+encodeURIComponent(j.rk):'');a.download='';document.body.appendChild(a);a.click();a.remove();bt.textContent='✓'}
+  catch(e){showErr(m,e,v)}
+  btn.classList.remove('busy');setTimeout(()=>{bt.innerHTML=orig;delete btn.dataset.busy},3000);
 }
 const row=(a,b,q)=>`<div class="frow"><div><b>${a}</b><small>${b}</small></div><button class="dlb" data-q="${q}"><span class="bt">${t('save')}</span></button></div>`;
 async function thumb(v){
@@ -158,10 +193,10 @@ async function dl(btn,q,v){
   try{
     const {id}=await api('/api/download',{url:v,quality:q});
     for(;;){await sleep(700);const j=await api('/api/jobs/'+id);
-      if(j.status==='running'){btn.classList.remove('busy');show(j.stage==='Finishing'?'…':Math.round(j.pct)+'%'+(j.speed?' · '+j.speed:''));btn.style.setProperty('--p',j.pct+'%')}
+      if(j.status==='running'){btn.classList.remove('busy');show(j.stage==='Finishing'?'…':(j.pct>0?Math.round(j.pct)+'%':mb(j.bytes)||'…')+(j.speed?' · '+j.speed:''));btn.style.setProperty('--p',j.pct+'%')}
       else if(j.status==='done'){btn.classList.remove('busy');btn.style.setProperty('--p','100%');show('✓');const a=document.createElement('a');a.href='/api/jobs/'+id+'/file';a.download='';document.body.appendChild(a);a.click();a.remove();break}
       else throw new Error(j.error)}
-  }catch(e){m.textContent=e.message}
+  }catch(e){showErr(m,e,v)}
   btn.classList.remove('busy');
   setTimeout(()=>{bt.innerHTML=orig;btn.style.setProperty('--p','0%');delete btn.dataset.busy},3000);
 }

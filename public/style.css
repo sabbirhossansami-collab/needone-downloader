@@ -113,3 +113,29 @@ h1{font-weight:800;font-size:clamp(32px,6vw,54px)}
 .art ol,.art ul{color:var(--mute);margin:10px 0 10px 22px}
 .art li{margin:6px 0}
 footer p{margin-top:4px}
+
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px}
+.how-s{text-align:center;color:var(--mute);margin-top:-8px}
+h2.c{text-align:center}
+.step{position:relative;overflow:hidden;text-align:center;padding:28px 20px;border-radius:20px;background:var(--panel);border:1px solid var(--line);opacity:0;
+ transition:transform .35s cubic-bezier(.34,1.56,.64,1),border-color .25s,box-shadow .25s}
+.step.in{opacity:1;animation:rise .7s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:var(--d,0ms)}
+@keyframes rise{from{opacity:0;transform:translateY(28px)}}
+.step::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 130%,rgba(157,255,20,.28),transparent 60%);opacity:0;transition:opacity .35s}
+.step>*{position:relative}
+.step:hover{transform:translateY(-12px);border-color:var(--lime);box-shadow:0 28px 54px -28px rgba(157,255,20,.6)}
+.step:hover::before{opacity:1}
+.num{width:60px;height:60px;margin:0 auto 16px;border-radius:17px;display:grid;place-items:center;font:800 23px var(--head);color:#10300a;
+ background:linear-gradient(180deg,#b9f851,#86d414);box-shadow:0 14px 28px -12px rgba(157,255,20,.75),inset 0 -8px 12px -8px rgba(255,255,255,.5)}
+.step:hover .num{animation:wig .7s ease}
+@keyframes wig{0%,100%{transform:rotate(0)}20%{transform:rotate(-12deg) scale(1.1)}40%{transform:rotate(9deg) scale(1.1)}60%{transform:rotate(-6deg)}80%{transform:rotate(3deg)}}
+.step h3{font:700 18px var(--head);display:flex;align-items:center;justify-content:center;gap:8px}
+.step h3 svg{color:var(--lime);transition:transform .35s}
+.step:hover h3 svg{transform:translateY(-4px) scale(1.2) rotate(-8deg)}
+.step p{color:var(--mute);margin-top:8px}
+.fileico{display:grid;place-items:center;aspect-ratio:16/9;background:var(--panel2);border-radius:12px;font-size:54px}
+.meta{color:var(--mute);margin-bottom:12px;word-break:break-all}
+.q.one{grid-template-columns:1fr}
+.signin{color:var(--lime);font-weight:700;text-decoration:underline}
+@media(max-width:700px){.how{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.step{opacity:1}.step.in{animation:none}.step:hover .num{animation:none}}
