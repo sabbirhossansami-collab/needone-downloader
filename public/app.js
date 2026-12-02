@@ -50,7 +50,7 @@ const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEac
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
-let lang=ls.get('lang')||(navigator.language||'en').slice(0,2);if(!L[lang])lang='en';
+let lang=window.__LANG||ls.get('lang')||(navigator.language||'en').slice(0,2);if(!L[lang])lang='en';
 const t=k=>(T[lang]||T.en)[k];
 const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||'Something went wrong');e.code=j.code;e.signin=j.canSignIn;throw e}return j});
 const flag=c=>`<img class="flag" src="https://flagcdn.com/w40/${c}.png" alt="" width="22" height="16">`;
@@ -61,7 +61,7 @@ const errText=e=>(lang==='bn'&&BN[e.code])||e.message;
 const showErr=(el,e,v)=>{el.innerHTML=esc(errText(e))+(e.signin?' <a class="signin" href="/auth/google" id="sgn">Sign in with Google</a>':'');const a=el.querySelector('#sgn');if(a)a.onclick=()=>{try{sessionStorage.setItem('pend',v||'')}catch{}}};
 window.ficon=i=>{i.outerHTML='<div class="fileico">📄</div>'};
 const validUrl=v=>/^https?:\/\/\S+\.\S+/.test(v);
-let SITES=[],curSite=null,lastResult=null,pre=null;
+let SITES=[],curSite=window.__SITE||null,interim=false,lastResult=null,pre=null;
 
 // ---- ads (configure in ads-config.js) ----
 const A=window.ADS||{};let adLoaded=false;
@@ -86,36 +86,46 @@ function applyLang(){
   setSite(curSite);if(lastResult)renderResult(lastResult.j,lastResult.v);
 }
 function shell(){
-  $('#hdr').innerHTML=`<header class="top"><div class="wrap bar"><a class="brand" href="/"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>NEEDONE Downloader</a><nav><a href="/" data-i="home"></a><a href="/blog.html" data-i="blog"></a>
+  $('#hdr').innerHTML=`<header class="top"><div class="wrap bar"><a class="brand" href="/"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>NEEDONE Downloader</a><nav><a href="/" data-i="home"></a><a href="/blog" data-i="blog"></a>
   <div class="lang"><button id="lb" class="chip" aria-haspopup="true"></button><div id="lm" class="menu" hidden>${Object.entries(L).map(([c,[f,n]])=>`<button data-l="${c}">${flag(f)}<span>${n}</span><em>${c.toUpperCase()}</em></button>`).join('')}</div></div>
   <button id="gb" class="chip" hidden></button><button id="th" class="chip" aria-label="Theme"></button></nav></div></header>`;
-  $('#ftr').innerHTML=`<footer><div class="wrap"><div class="brand"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>NEEDONE Downloader</div><p>© NEEDONE</p></div></footer>`;
+  if(!$('#ftr').children.length)$('#ftr').innerHTML=`<footer><div class="wrap"><div class="brand"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>NEEDONE Downloader</div><p>© NEEDONE</p></div></footer>`;
   const setT=x=>{document.documentElement.dataset.theme=x;$('#th').textContent=x==='dark'?'☾':'☀';ls.set('theme',x)};
   setT(ls.get('theme')||'dark');$('#th').onclick=()=>setT(document.documentElement.dataset.theme==='dark'?'light':'dark');
   fetch('/api/auth/status').then(r=>r.json()).then(a=>{if(a.signedIn){const g=$('#gb');g.hidden=false;g.textContent='G ✓';g.title=(a.email||'Google')+' (sign out)';g.onclick=()=>fetch('/auth/logout',{method:'POST'}).then(()=>location.reload())}}).catch(()=>{});
+  document.addEventListener('click',e=>{if(e.target.closest('[data-support]'))openSupport()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.modal')?.remove()});
   $('#lb').onclick=e=>{e.stopPropagation();$('#lm').hidden=!$('#lm').hidden};
   document.addEventListener('click',()=>{$('#lm').hidden=true});
   $('#lm').onclick=e=>{const b=e.target.closest('button');if(b){lang=b.dataset.l;ls.set('lang',lang);applyLang()}};
 }
 
+function openSupport(){
+  const S=window.__SUPPORT||{},bn=lang==='bn';
+  const rows=[[bn?'মালিক':'Owner',S.owner,''],[bn?'ফেসবুক প্রোফাইল':'Facebook Profile',bn?'প্রোফাইল দেখুন':'Visit Profile',S.facebook],[`WhatsApp (${S.whatsappNumber})`,bn?'মেসেজ করুন':'Message on WhatsApp',S.whatsapp],[bn?'WhatsApp কমিউনিটি':'WhatsApp Community',bn?'জয়েন করুন':'Join Community',S.community],[bn?'টেলিগ্রাম · ফ্রি রিসোর্স':'Telegram · Free Resources',bn?'টেলিগ্রাম খুলুন':'Open Telegram',S.telegram],['Email',bn?'ইমেইল পাঠান':'Send Email','mailto:'+S.email]];
+  const m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button class="mx" aria-label="Close">×</button><svg width="64" height="64" viewBox="0 0 40 40" aria-hidden="true" class="mlogo" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>NEEDONE <span>Downloader</span></h3>${rows.map(([a,b,h])=>`<div class="mrow"><span>${esc(a)}</span>${h?`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(b)}</a>`:`<b>${esc(b)}</b>`}</div>`).join('')}</div>`;
+  m.onclick=e=>{if(e.target===m||e.target.closest('.mx'))m.remove()};document.body.appendChild(m);
+}
 // ---- platform logos ----
 const ico=(s,n=20)=>`<img src="https://cdn.simpleicons.org/${s.icon}/${s.color}" width="${n}" height="${n}" alt="" onerror="this.onerror=null;this.src='https://www.google.com/s2/favicons?domain=${s.hosts[0]}&sz=64'">`;
 function setSite(id){
+  if(id&&!SITES.length)return;   // keep the server-rendered heading until the site list arrives
   curSite=id;const s=SITES.find(x=>x.id===id),p=$('#plat'),h=$('#h1'),sb=$('#sub');if(!p)return;
   if(!s){p.hidden=true;h.textContent=t('h1');sb.textContent=t('sub');return}
   p.hidden=false;p.innerHTML=ico(s,34)+'<span>'+s.hosts.join('  ·  ')+'</span>';
   h.textContent=s.name+' '+t('dlr');sb.textContent=t('subp').replace('{n}',s.name);
 }
-const route=()=>{const id=location.hash.slice(1);setSite(SITES.some(s=>s.id===id)?id:null)};
+const route=()=>{const id=window.__SITE||location.hash.slice(1);setSite(SITES.some(s=>s.id===id)?id:null)};
 
 // ---- home ----
 function home(){
   const url=$('#url'),msg=$('#msg'),go=$('#go');let timer;
   fetch('/api/sites').then(r=>r.json()).then(j=>{SITES=j.sites;
-    $('#sites').innerHTML=SITES.map(s=>`<a class="site" href="#${s.id}">${ico(s)}${esc(s.name)}</a>`).join('');route()}).catch(()=>{});
+    $('#sites').innerHTML=SITES.map(s=>`<a class="site" href="${location.pathname.startsWith('/bn')?'/bn':''}/${s.slug}">${ico(s)}${esc(s.name)}</a>`).join('');route()}).catch(()=>{});
   window.addEventListener('hashchange',()=>{route();scrollTo({top:0,behavior:'smooth'});url.focus()});
   // start reading the link while the person is still on the home page, so the next page opens instantly
-  const prefetch=()=>{const v=url.value.trim();if(!validUrl(v)||(pre&&pre.v===v))return;pre={v,p:api('/api/info',{url:v})};pre.p.catch(()=>{})};
+  const prefetch=()=>{const v=url.value.trim();if(!validUrl(v)||(pre&&pre.v===v))return;pre={v,p:api('/api/info',{url:v}),pv:api('/api/preview?url='+encodeURIComponent(v)).catch(()=>null)};pre.p.catch(()=>{})};
   url.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(prefetch,300)});
   $('#pasteBtn').onclick=async()=>{try{url.value=(await navigator.clipboard.readText()).trim();url.focus();prefetch()}catch{msg.textContent='Allow clipboard access, or press Ctrl+V.'}};
   url.addEventListener('keydown',e=>{if(e.key==='Enter')start()});
@@ -125,12 +135,36 @@ function home(){
   async function start(){
     const v=url.value.trim();msg.textContent='';
     if(!validUrl(v)){msg.textContent=v?'Paste a valid link':'';url.focus();return}
-    go.classList.add('busy');$('#home').hidden=true;$('#result').hidden=false;skeleton();scrollTo(0,0);
-    try{const j=await(pre&&pre.v===v?pre.p:api('/api/info',{url:v}));lastResult={j,v};renderResult(j,v)}
-    catch(e){pre=null;$('#result').hidden=true;$('#home').hidden=false;showErr(msg,e,v)}
+    go.classList.add('busy');$('#home').hidden=true;$('#result').hidden=false;skeleton();scrollTo(0,0);lastResult=null;
+    const P=(pre&&pre.v===v)?pre:{v,p:api('/api/info',{url:v}),pv:api('/api/preview?url='+encodeURIComponent(v)).catch(()=>null)};
+    let done=false;P.p.then(()=>{done=true},()=>{done=true});
+    P.pv.then(pv=>{if(pv&&pv.title&&!done)renderInterim(pv,v)});   // title + thumbnail appear almost instantly; formats fill in when ready
+    try{const j=await P.p;lastResult={j,v};finishResult(j,v)}
+    catch(e){pre=null;interim=false;$('#result').hidden=true;$('#home').hidden=false;showErr(msg,e,v)}
     go.classList.remove('busy');
   }
 }
+function renderInterim(pv,v){
+  interim=true;
+  $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
+  <div class="card vid"><div class="th"><img referrerpolicy="no-referrer" src="${esc(pv.thumbnail||'')}" alt=""></div><div><span class="badge">${esc((pv.site||'').toUpperCase())}</span><h2 class="ttl">${esc(pv.title)}</h2><div class="share">${shareHtml()}</div></div></div>
+  <div class="card"><b>⚡ ${t('quick')}</b><div class="q"><button class="dlb qb" data-q="1080"><span class="bt">${t('qv')}<small>MP4</small></span></button><button class="dlb qb a" data-q="m4a"><span class="bt">${t('qa')}<small>M4A</small></span></button></div></div>
+  <div data-ad="result_mid"></div><h2 style="margin-top:26px">${t('all')}</h2><div class="card" id="fmts"><div class="sk" style="height:46px;margin:8px 0"></div><div class="sk" style="height:46px;margin:8px 0"></div><div class="sk" style="height:46px;margin:8px 0"></div></div><div id="rmsg" class="msg" role="alert"></div>`;
+  bindBack();fillAds($('#result'));wire({},v);
+}
+function finishResult(j,v){
+  if(interim&&$('#fmts')&&document.querySelector('#result .dlb[data-busy]')){updateResult(j)}   // a download is already running: don't redraw the page under it
+  else renderResult(j,v);
+  interim=false;
+}
+function updateResult(j){
+  const q=(j.videos||[]).find(x=>x.h<=1080)||(j.videos||[]).slice(-1)[0];
+  const qv=document.querySelector('#result .qb[data-q="1080"] small');if(qv&&q)qv.textContent=q.h+'P · MP4'+(q.size?' · '+mb(q.size):'');
+  const qa=document.querySelector('#result .qb[data-q="m4a"] small');if(qa)qa.textContent='M4A'+(j.audio.size?' · '+mb(j.audio.size):'');
+  $('#fmts').innerHTML=fmtRows(j);
+  if(j.thumbnail&&!$('#thb')){const b=document.createElement('button');b.className='ghost';b.id='thb';b.textContent=t('thumb');document.querySelector('#result .share').after(b)}
+}
+const fmtRows=j=>j.videos.map(x=>row(x.h+'p','MP4'+(x.size?' · '+mb(x.size):''),x.h)).join('')+row('MP3','Audio','mp3')+row('M4A','Audio'+(j.audio.size?' · '+mb(j.audio.size):''),'m4a');
 const bindBack=()=>{$('#back').onclick=e=>{e.preventDefault();lastResult=null;$('#result').hidden=true;$('#home').hidden=false;$('#url').value='';scrollTo(0,0)}};
 function skeleton(){
   $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a><div class="card vid"><div class="th sk" style="aspect-ratio:16/9"></div><div style="flex:1"><div class="sk" style="height:20px;width:80px"></div><div class="sk" style="height:26px;margin:14px 0"></div><div class="sk" style="height:26px;width:60%"></div></div></div><div class="card"><div class="sk" style="height:64px"></div></div>`;bindBack();
@@ -150,9 +184,7 @@ function renderResult(j,v){
    ${q?`<button class="dlb qb" data-q="1080"><span class="bt">${t('qv')}<small>${q.h}P · MP4${q.size?' · '+mb(q.size):''}</small></span></button>`:''}
    <button class="dlb qb a" data-q="m4a"><span class="bt">${t('qa')}<small>M4A${j.audio.size?' · '+mb(j.audio.size):''}</small></span></button></div></div>
   <div data-ad="result_mid"></div>
-  <h2 style="margin-top:26px">${t('all')}</h2><div class="card">
-   ${j.videos.map(x=>row(x.h+'p','MP4'+(x.size?' · '+mb(x.size):''),x.h)).join('')}
-   ${row('MP3','Audio','mp3')}${row('M4A','Audio'+(j.audio.size?' · '+mb(j.audio.size):''),'m4a')}</div><div id="rmsg" class="msg" role="alert"></div>`;
+  <h2 style="margin-top:26px">${t('all')}</h2><div class="card" id="fmts">${fmtRows(j)}</div><div id="rmsg" class="msg" role="alert"></div>`;
   bindBack();fillAds($('#result'));
   wire(j,v);
 }

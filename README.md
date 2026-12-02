@@ -47,3 +47,19 @@ public/logo.png is not included in this zip. Keep your own logo.png in the publi
 5. yt-dlp is installed with pip (faster start, includes the YouTube JS solver) and auto-updates.
 6. 16 parallel connections (aria2c) and ffmpeg only remuxes (no re-encoding).
 Server logs print "[job] ... extract=Xs total=Ys size=ZMB" so you can see where the time goes.
+
+## Blocks ("The platform blocked this request")
+- Datacenter IPs (Render etc.) are often blocked by YouTube/Facebook/Instagram. Fix = better connections:
+  RESIDENTIAL_PROXY (hard sites first) and DATACENTER_PROXY (cheap sites), comma separated, several entries each. A rotating residential gateway works too.
+- When a connection is blocked the server automatically retries on the next one (up to 4 tries), marks the bad proxy as cooling down for 5 min, and falls back to a direct connection last (for easy sites direct goes first to save proxy traffic).
+- The Dockerfile also builds the optional YouTube PO-token provider (start.sh runs it). If the build step fails it is skipped.
+- Server logs show the real reason for each failure: look for "[job] ... FAILED" and "[info] failed".
+- YTDLP_COOKIES (cookies.txt of a throwaway Google account) can help for age/login-gated videos.
+
+## SEO (what is built in)
+- A real page for each of the 25 sites, in English and Bengali: /facebook-video-downloader, /bn/facebook-video-downloader ...
+  Each has its own title, description, canonical, hreflang, Open Graph, JSON-LD (WebApplication, FAQPage, BreadcrumbList) and visible text + FAQ.
+- /sitemap.xml and /robots.txt are generated. Blog at /blog with article pages (edit POSTS in seo.js; write more of them).
+- Set BASE_URL to your real domain so canonical links and the sitemap use it.
+- To do (outside the code): use your own domain (not onrender.com), add the site to Google Search Console and Bing Webmaster Tools and submit /sitemap.xml, get backlinks (your Facebook page, Telegram, WhatsApp community, YouTube descriptions), keep adding useful blog posts, keep the site fast.
+- Support/contact details live in SUPPORT at the top of seo.js.

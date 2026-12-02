@@ -10,11 +10,15 @@ const TMP = path.join(os.tmpdir(), 'needone-dl'); fs.mkdirSync(TMP, { recursive:
 const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 const RES = list(process.env.RESIDENTIAL_PROXY), DC = list(process.env.DATACENTER_PROXY);
 const HARD = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|instagram\.com|facebook\.com|fb\.watch|fb\.com|tiktok\.com|x\.com|twitter\.com)$/;
-const pick = a => a[Math.floor(Math.random() * a.length)];
-function proxyFor(url) {
-  const h = new URL(url).hostname.toLowerCase();
-  const pool = HARD.test(h) ? (RES.length ? RES : DC) : (DC.length ? DC : RES);
-  return pool.length ? pick(pool) : null;
+const bad = new Map();                       // proxy -> blocked until (ms)
+const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+const healthy = a => shuffle(a.filter(p => !(bad.get(p) > Date.now())));
+const markBad = p => { bad.set(p, Date.now() + 5 * 60e3); console.log('[proxy] cooling down 5 min:', p.replace(/\/\/.*@/, '//***@')); };
+const BLOCK = /player response|sign in|not a bot|bot|403|429|forbidden|blocked|unable to download|timed out|timeout|proxy|connection (reset|refused)|captcha|login required|rate.?limit|too many requests/i;
+// Ordered list of connections to try. Hard sites: residential -> datacenter -> direct. Easy sites: direct first (saves proxy bandwidth).
+function candidates(url) {
+  const hard = HARD.test(new URL(url).hostname.toLowerCase());
+  return hard ? [...healthy(RES), ...healthy(DC), null] : [null, ...healthy(DC), ...healthy(RES)];
 }
 
 // ---- Supported sites (grouped, one logo per platform) ----
@@ -71,11 +75,11 @@ const baseArgs = () => {
 
 // ---- Info (cached 5 min) ----
 const infoCache = new Map();
-function runInfo(url, cb, tries = 0) {
-  const px = proxyFor(url);
+function runInfo(url, cb, i = 0, cands = candidates(url)) {
+  const px = cands[i];
   const args = baseArgs().concat(px ? ['--proxy', px] : [], ['-J', '--no-playlist', '--skip-download', '--socket-timeout', '15', '--extractor-retries', '1', url]);
   execFile(YT, args, { timeout: 45000, maxBuffer: 80e6 }, (err, out, se) => {
-    if (err) return tries < 2 && RES.length + DC.length > 1 ? runInfo(url, cb, tries + 1) : cb(new Error(friendly(se)));
+    if (err) { if (px && BLOCK.test(se || '')) markBad(px); if (i + 1 < cands.length && i < 3 && BLOCK.test(se || '')) return runInfo(url, cb, i + 1, cands); console.log('[info] failed:', String(se).slice(-200).replace(/\s+/g, ' ')); return cb(new Error(friendly(se))); }
     try { cb(null, JSON.parse(out)); } catch { cb(new Error("Couldn't read this link.")); }
   });
 }
@@ -108,10 +112,10 @@ function getInfo(url, cb) {
 const SPEC = process.env.SPECULATIVE !== 'off';
 let hasAria = false;
 execFile('aria2c', ['--version'], err => { hasAria = !err && process.env.USE_ARIA2 !== 'off'; });
-function buildArgs(url, q, outTpl) {
+function buildArgs(url, q, outTpl, px) {
   const a = baseArgs().concat(['--newline', '--progress', '--print-json', '--no-simulate', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '-N', '16', '--no-mtime', '--restrict-filenames', '-o', outTpl,
     '--progress-template', 'download:NEEDONE_P:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s']);
-  const px = proxyFor(url); if (px) a.push('--proxy', px);
+  if (px) a.push('--proxy', px);
   if (q === 'mp3' || q === 'm4a') a.push('-x', '--audio-format', q, '--audio-quality', '0');
   else {
     const h = q === 'best' ? '' : `[height<=${q}]`;
@@ -134,49 +138,65 @@ function startJob(url, q, ip) {
   const job = { id, key, ip, dir, status: 'running', stage: 'Starting', pct: 0, speed: '', eta: '', file: null, created: Date.now(), t0: Date.now(), error: '', total: 0 };
   job.infoP = new Promise((ok, no) => { job.okInfo = ok; job.noInfo = no; }); job.infoP.catch(() => {});
   jobs.set(id, job); byKey.set(key, id);
-  const p = spawn(YT, buildArgs(url, q, path.join(dir, '%(title).100B [%(id)s].%(ext)s')), { windowsHide: true });
-  let errTail = '', buf = '';
-  const onLine = l => {
-    let m;
-    if (l[0] === '{') {
-      try {
-        const j = JSON.parse(l);
-        const v = { t: Date.now(), shape: shape(j), thumbnail: j.thumbnail || ((j.thumbnails || []).slice(-1)[0] || {}).url };
-        infoCache.set(url, v); job.tInfo = Date.now();
-        job.total = (j.requested_formats || [j]).reduce((n, x) => n + (x.filesize || x.filesize_approx || 0), 0);
-        job.okInfo(v);
-      } catch {}
-    } else if (l.startsWith('NEEDONE_P:')) {
-      const [pc, sp, eta] = l.slice(10).split('|'), n = parseFloat(pc);
-      if (!isNaN(n)) job.pct = Math.min(99, n);
-      job.speed = (sp || '').trim().replace('NA', ''); job.eta = (eta || '').trim().replace('NA', ''); job.stage = 'Downloading';
-    } else if ((m = /\((\d+)%\).*?DL:(\S+).*?ETA:([^\]\s]+)/.exec(l))) { job.pct = Math.min(99, +m[1]); job.speed = m[2] + '/s'; job.eta = m[3]; job.stage = 'Downloading'; }
-    else if (l.startsWith('NEEDONE_FILE:')) job.file = l.slice(13).trim();
-    else if (/^\[(Merger|ExtractAudio|VideoConvertor)\]/.test(l)) { job.stage = 'Finishing'; job.pct = 99; job.speed = ''; job.eta = ''; }
-  };
-  p.stdout.on('data', d => { buf += d; const L = buf.split(/\r?\n/); buf = L.pop(); L.forEach(onLine); });
-  p.stderr.on('data', d => { errTail = (errTail + d).slice(-800); });
-  p.on('close', code => {
-    const now = Date.now();
-    if (code === 0 && job.file && fs.existsSync(job.file)) {
-      job.status = 'done'; job.pct = 100; job.stage = 'Ready'; job.name = path.basename(job.file); job.size = fs.statSync(job.file).size;
-      console.log(`[job] ${key} extract=${(((job.tInfo || now) - job.t0) / 1000).toFixed(1)}s total=${((now - job.t0) / 1000).toFixed(1)}s size=${(job.size / 1e6).toFixed(1)}MB`);
-    } else {
+  job.cands = candidates(url);
+  const outTpl = path.join(dir, '%(title).100B [%(id)s].%(ext)s');
+  const run = i => {
+    const px = job.cands[i], p = spawn(YT, buildArgs(url, q, outTpl, px), { windowsHide: true });
+    let errTail = '', buf = '';
+    const onLine = l => {
+      let m;
+      if (l[0] === '{') {
+        try {
+          const j = JSON.parse(l);
+          const v = { t: Date.now(), shape: shape(j), thumbnail: j.thumbnail || ((j.thumbnails || []).slice(-1)[0] || {}).url };
+          infoCache.set(url, v); job.tInfo = Date.now();
+          job.total = (j.requested_formats || [j]).reduce((n, x) => n + (x.filesize || x.filesize_approx || 0), 0);
+          job.okInfo(v);
+        } catch {}
+      } else if (l.startsWith('NEEDONE_P:')) {
+        const [pc, sp, eta] = l.slice(10).split('|'), n = parseFloat(pc);
+        if (!isNaN(n)) job.pct = Math.min(99, n);
+        job.speed = (sp || '').trim().replace('NA', ''); job.eta = (eta || '').trim().replace('NA', ''); job.stage = 'Downloading';
+      } else if ((m = /\((\d+)%\).*?DL:(\S+).*?ETA:([^\]\s]+)/.exec(l))) { job.pct = Math.min(99, +m[1]); job.speed = m[2] + '/s'; job.eta = m[3]; job.stage = 'Downloading'; }
+      else if (l.startsWith('NEEDONE_FILE:')) job.file = l.slice(13).trim();
+      else if (/^\[(Merger|ExtractAudio|VideoConvertor)\]/.test(l)) { job.stage = 'Finishing'; job.pct = 99; job.speed = ''; job.eta = ''; }
+    };
+    p.stdout.on('data', d => { buf += d; const L = buf.split(/\r?\n/); buf = L.pop(); L.forEach(onLine); });
+    p.stderr.on('data', d => { errTail = (errTail + d).slice(-800); });
+    p.on('close', code => {
+      const now = Date.now();
+      if (code === 0 && job.file && fs.existsSync(job.file)) {
+        job.status = 'done'; job.pct = 100; job.stage = 'Ready'; job.name = path.basename(job.file); job.size = fs.statSync(job.file).size;
+        console.log(`[job] ${key} try=${i + 1} extract=${(((job.tInfo || now) - job.t0) / 1000).toFixed(1)}s total=${((now - job.t0) / 1000).toFixed(1)}s size=${(job.size / 1e6).toFixed(1)}MB`);
+        return;
+      }
+      const blocked = BLOCK.test(errTail);
+      if (px && blocked) markBad(px);
+      if (blocked && i + 1 < job.cands.length && i < 3) {               // blocked: switch to the next connection and try again
+        console.log(`[job] ${key} blocked on try ${i + 1}, retrying`);
+        job.stage = 'Retrying'; job.pct = 0; job.file = null;
+        try { for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true, recursive: true }); } catch {}
+        return run(i + 1);
+      }
       job.status = 'error'; job.error = friendly(errTail); byKey.delete(key); job.noInfo(new Error(job.error));
-      console.log(`[job] ${key} FAILED: ${errTail.slice(-200).replace(/\s+/g, ' ')}`);
-    }
-  });
+      console.log(`[job] ${key} FAILED: ${errTail.slice(-300).replace(/\s+/g, ' ')}`);
+    });
+  };
+  run(0);
   return job;
 }
 
 const app = express(); app.set('trust proxy', 1); app.use(express.json({ limit: '10kb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(require('compression')());
+const seo = require('./seo');
+seo(app, { SITES });          // server-rendered pages, sitemap, robots (must come before static)
+app.use(express.static(path.join(__dirname, 'public'), { index: false, maxAge: '1h' }));
 const drive = require('./drive')(app);
 const hits = new Map(); setInterval(() => hits.clear(), 60000);
 const limited = (req, res) => { const n = (hits.get(req.ip) || 0) + 1; hits.set(req.ip, n); if (n > 40) { res.status(429).json({ error: 'Too many requests. Wait a minute.' }); return true; } };
 const sendInfo = (res, v) => res.json(Object.assign({ thumbnail: !!v.thumbnail }, v.shape));
 
-app.get('/api/sites', (_, res) => res.json({ sites: SITES }));
+app.get('/api/sites', (_, res) => res.json({ sites: SITES.map(x => Object.assign({ slug: seo.PAGES[x.id].slug }, x)) }));
 
 app.post('/api/info', (req, res) => {
   if (limited(req, res)) return;
@@ -188,6 +208,27 @@ app.post('/api/info', (req, res) => {
   else if (SPEC && running().length < MAX_JOBS && running().filter(j => j.ip === req.ip).length < PER_IP) p = startJob(url, '1080', req.ip).infoP;
   if (p) return p.then(v => sendInfo(res, v)).catch(e => res.status(422).json({ error: e.message }));
   getInfo(url, (err, v) => err ? res.status(422).json({ error: err.message }) : sendInfo(res, v));
+});
+
+const prevCache = new Map(), enc = encodeURIComponent;
+app.get('/api/preview', async (req, res) => {   // title + thumbnail in ~0.3s for sites that publish oEmbed, while the full info loads
+  if (limited(req, res)) return;
+  let url; try { url = validate(req.query.url); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const c = prevCache.get(url); if (c && Date.now() - c.t < 600000) return c.v ? res.json(c.v) : res.status(404).json({});
+  const h = new URL(url).hostname.replace(/^(www|m)\./, ''); let ep = null, thumb = '';
+  if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(h)) {
+    ep = 'https://www.youtube.com/oembed?format=json&url=' + enc(url);
+    const m = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(url); if (m) thumb = `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg`;
+  } else if (h === 'vimeo.com') ep = 'https://vimeo.com/api/oembed.json?url=' + enc(url);
+  else if (h === 'tiktok.com') ep = 'https://www.tiktok.com/oembed?url=' + enc(url);
+  else if (h === 'dailymotion.com') ep = 'https://www.dailymotion.com/services/oembed?format=json&url=' + enc(url);
+  else if (h === 'soundcloud.com') ep = 'https://soundcloud.com/oembed?format=json&url=' + enc(url);
+  if (!ep) { prevCache.set(url, { t: Date.now(), v: null }); return res.status(404).json({}); }
+  try {
+    const r = await fetch(ep, { signal: AbortSignal.timeout(4000), headers: { 'User-Agent': 'Mozilla/5.0' } }); if (!r.ok) throw 0;
+    const j = await r.json(), v = { title: j.title || '', thumbnail: thumb || j.thumbnail_url || '', site: j.provider_name || '' };
+    prevCache.set(url, { t: Date.now(), v }); res.json(v);
+  } catch { prevCache.set(url, { t: Date.now() - 540000, v: null }); res.status(404).json({}); }
 });
 
 app.get('/api/thumb', (req, res) => {
