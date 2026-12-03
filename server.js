@@ -2,24 +2,13 @@ const express = require('express'), { spawn, execFile } = require('child_process
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000, YT = process.env.YTDLP_PATH || 'yt-dlp';
-const COOKIES = process.env.YTDLP_COOKIES || '';
-const MAX_JOBS = +process.env.MAX_JOBS || 4, PER_IP = +process.env.PER_IP || 3, TTL = 20 * 60e3;
-const TMP = path.join(os.tmpdir(), 'needone-dl'); fs.mkdirSync(TMP, { recursive: true });
+const MAX_JOBS = +process.env.MAX_JOBS || 4, PER_IP = +process.env.PER_IP || 3, TTL = (+process.env.TTL_MIN || 20) * 60e3;
+const MAX_JOB_BYTES = (+process.env.MAX_JOB_MB || 2000) * 1e6, MAX_DISK_BYTES = (+process.env.MAX_DISK_MB || 4000) * 1e6, MAX_RUN_MS = (+process.env.MAX_RUN_MIN || 30) * 60e3;
+const TMP = path.join(os.tmpdir(), 'needone-dl'); fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(TMP, { recursive: true });   // wipe leftovers of a previous run
 
-// ---- Proxies: comma separated, e.g. http://user:pass@host:port ----
-const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
-const RES = list(process.env.RESIDENTIAL_PROXY), DC = list(process.env.DATACENTER_PROXY);
-const HARD = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|instagram\.com|facebook\.com|fb\.watch|fb\.com|tiktok\.com|x\.com|twitter\.com)$/;
-const bad = new Map();                       // proxy -> blocked until (ms)
-const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
-const healthy = a => shuffle(a.filter(p => !(bad.get(p) > Date.now())));
-const markBad = p => { bad.set(p, Date.now() + 5 * 60e3); console.log('[proxy] cooling down 5 min:', p.replace(/\/\/.*@/, '//***@')); };
-const BLOCK = /player response|sign in|not a bot|bot|403|429|forbidden|blocked|unable to download|timed out|timeout|proxy|connection (reset|refused)|captcha|login required|rate.?limit|too many requests/i;
-// Ordered list of connections to try. Hard sites: residential -> datacenter -> direct. Easy sites: direct first (saves proxy bandwidth).
-function candidates(url) {
-  const hard = HARD.test(new URL(url).hostname.toLowerCase());
-  return hard ? [...healthy(RES), ...healthy(DC), null] : [null, ...healthy(DC), ...healthy(RES)];
-}
+// ---- Cookies + proxies: health tracking, rotation and fallback live in pool.js ----
+const pool = require('./pool'); pool.validateCookies();
+const BLOCKLIST = (process.env.BLOCKLIST || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);   // takedowns: substrings of links to refuse
 
 // ---- Supported sites (grouped, one logo per platform) ----
 const SITES = [
@@ -57,10 +46,13 @@ function validate(raw) {
   if (u.username || u.password) throw new Error('Links with a password are not allowed');
   const h = u.hostname.toLowerCase();
   if (!HOSTS.some(x => h === x || h.endsWith('.' + x))) throw new Error('This website is not supported yet');
+  if (BLOCKLIST.some(x => u.href.toLowerCase().includes(x))) throw new Error('This content is not available.');
   return u.toString();
 }
+const siteOf = url => { const h = new URL(url).hostname.toLowerCase(); const x = SITES.find(s => s.hosts.some(d => h === d || h.endsWith('.' + d))); return x ? x.id : 'other'; };
 function friendly(se) {
   const m = (/ERROR:\s*(.+)/.exec(se || '') || [])[1] || '';
+  if (/larger than max-filesize/i.test(m)) return 'This file is too large for this server.';
   if (/player response|sign in|bot|403|429|blocked|unable to download/i.test(m)) return 'The platform blocked this request. Please try again in a moment.';
   if (/private|login|cookies/i.test(m)) return 'This video is private or needs a login.';
   if (/unsupported url/i.test(m)) return 'This link does not point to a video.';
@@ -69,17 +61,23 @@ function friendly(se) {
 const baseArgs = () => {
   const a = ['--no-warnings'];
   if (process.env.YTDLP_JS !== 'off') a.push('--js-runtimes', process.env.YTDLP_JS || 'node');
-  if (COOKIES && fs.existsSync(COOKIES)) a.push('--cookies', COOKIES);
   return a;
 };
 
 // ---- Info (cached 5 min) ----
 const infoCache = new Map();
-function runInfo(url, cb, i = 0, cands = candidates(url)) {
-  const px = cands[i];
-  const args = baseArgs().concat(px ? ['--proxy', px] : [], ['-J', '--no-playlist', '--skip-download', '--socket-timeout', '15', '--extractor-retries', '1', url]);
+function runInfo(url, cb, i = 0, pl = pool.plan(url), t0 = Date.now()) {
+  const a = pl[i]; let cc = null; if (a.ck != null) cc = pool.cookieCopy(a.ck);
+  const args = baseArgs().concat(a.px ? ['--proxy', a.px] : [], cc ? ['--cookies', cc.file] : [], ['-J', '--no-playlist', '--skip-download', '--socket-timeout', '15', '--extractor-retries', '1', url]);
   execFile(YT, args, { timeout: 45000, maxBuffer: 80e6 }, (err, out, se) => {
-    if (err) { if (px && BLOCK.test(se || '')) markBad(px); if (i + 1 < cands.length && i < 3 && BLOCK.test(se || '')) return runInfo(url, cb, i + 1, cands); console.log('[info] failed:', String(se).slice(-200).replace(/\s+/g, ' ')); return cb(new Error(friendly(se))); }
+    if (cc) cc.done();
+    if (err) {
+      pool.fail(a, se);
+      if (i + 1 < pl.length && pool.BLOCK.test(se || '')) return runInfo(url, cb, i + 1, pl, t0);
+      console.log('[info] failed:', pool.scrub(String(se).slice(-200)));
+      return cb(new Error(friendly(se)));
+    }
+    pool.ok(a); pool.logExtract(url, a, Date.now() - t0, i + 1);
     try { cb(null, JSON.parse(out)); } catch { cb(new Error("Couldn't read this link.")); }
   });
 }
@@ -112,18 +110,20 @@ function getInfo(url, cb) {
 const SPEC = process.env.SPECULATIVE !== 'off';
 let hasAria = false;
 execFile('aria2c', ['--version'], err => { hasAria = !err && process.env.USE_ARIA2 !== 'off'; });
-function buildArgs(url, q, outTpl, px) {
-  const a = baseArgs().concat(['--newline', '--progress', '--print-json', '--no-simulate', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '-N', '16', '--no-mtime', '--restrict-filenames', '-o', outTpl,
+function buildArgs(url, q, outTpl, a, cookieFile) {
+  const args = baseArgs().concat(['--newline', '--progress', '--print-json', '--no-simulate', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '-N', '16', '--no-mtime', '--restrict-filenames', '-o', outTpl,
     '--progress-template', 'download:NEEDONE_P:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s']);
-  if (px) a.push('--proxy', px);
-  if (q === 'mp3' || q === 'm4a') a.push('-x', '--audio-format', q, '--audio-quality', '0');
+  if (a.px) args.push('--proxy', a.px);
+  if (cookieFile) args.push('--cookies', cookieFile);
+  args.push('--max-filesize', Math.round(MAX_JOB_BYTES / 1e6) + 'M');
+  if (q === 'mp3' || q === 'm4a') args.push('-x', '--audio-format', q, '--audio-quality', '0');
   else {
     const h = q === 'best' ? '' : `[height<=${q}]`;
-    a.push('-f', `bv*[vcodec^=avc1]${h}+ba[ext=m4a]/b[ext=mp4]${h}/bv*${h}+ba/b${h}/best`, '--merge-output-format', 'mp4');
+    args.push('-f', `bv*[vcodec^=avc1]${h}+ba[ext=m4a]/b[ext=mp4]${h}/bv*${h}+ba/b${h}/best`, '--merge-output-format', 'mp4');
   }
-  if (hasAria) a.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x16 -s16 -k1M --max-connection-per-server=16 --min-split-size=1M --file-allocation=none --console-log-level=warn --summary-interval=1');
-  a.push('--print', 'after_move:NEEDONE_FILE:%(filepath)s', url);
-  return a;
+  if (hasAria) args.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x16 -s16 -k1M --max-connection-per-server=16 --min-split-size=1M --file-allocation=none --console-log-level=warn --summary-interval=1');
+  args.push('--print', 'after_move:NEEDONE_FILE:%(filepath)s', url);
+  return args;
 }
 const okQuality = q => q === 'best' || q === 'mp3' || q === 'm4a' || (/^\d{3,4}$/.test(q) && +q >= 100 && +q <= 4400);
 
@@ -138,11 +138,12 @@ function startJob(url, q, ip) {
   const job = { id, key, ip, dir, status: 'running', stage: 'Starting', pct: 0, speed: '', eta: '', file: null, created: Date.now(), t0: Date.now(), error: '', total: 0 };
   job.infoP = new Promise((ok, no) => { job.okInfo = ok; job.noInfo = no; }); job.infoP.catch(() => {});
   jobs.set(id, job); byKey.set(key, id);
-  job.cands = candidates(url);
+  job.plan = pool.plan(url); job.site = siteOf(url);
   const outTpl = path.join(dir, '%(title).100B [%(id)s].%(ext)s');
   const run = i => {
-    const px = job.cands[i], p = spawn(YT, buildArgs(url, q, outTpl, px), { windowsHide: true });
-    let errTail = '', buf = '';
+    const a = job.plan[i]; let cc = null; if (a.ck != null) cc = pool.cookieCopy(a.ck);
+    const tTry = Date.now(), p = spawn(YT, buildArgs(url, q, outTpl, a, cc && cc.file), { windowsHide: true }); job.p = p;
+    let errTail = '', buf = '', extracted = false;
     const onLine = l => {
       let m;
       if (l[0] === '{') {
@@ -150,6 +151,7 @@ function startJob(url, q, ip) {
           const j = JSON.parse(l);
           const v = { t: Date.now(), shape: shape(j), thumbnail: j.thumbnail || ((j.thumbnails || []).slice(-1)[0] || {}).url };
           infoCache.set(url, v); job.tInfo = Date.now();
+          if (!extracted) { extracted = true; pool.ok(a); pool.logExtract(url, a, Date.now() - tTry, i + 1); }
           job.total = (j.requested_formats || [j]).reduce((n, x) => n + (x.filesize || x.filesize_approx || 0), 0);
           job.okInfo(v);
         } catch {}
@@ -164,22 +166,30 @@ function startJob(url, q, ip) {
     p.stdout.on('data', d => { buf += d; const L = buf.split(/\r?\n/); buf = L.pop(); L.forEach(onLine); });
     p.stderr.on('data', d => { errTail = (errTail + d).slice(-800); });
     p.on('close', code => {
+      if (cc) cc.done();
       const now = Date.now();
       if (code === 0 && job.file && fs.existsSync(job.file)) {
         job.status = 'done'; job.pct = 100; job.stage = 'Ready'; job.name = path.basename(job.file); job.size = fs.statSync(job.file).size;
-        console.log(`[job] ${key} try=${i + 1} extract=${(((job.tInfo || now) - job.t0) / 1000).toFixed(1)}s total=${((now - job.t0) / 1000).toFixed(1)}s size=${(job.size / 1e6).toFixed(1)}MB`);
+        console.log(`[job] ${job.site} try=${i + 1} extract=${(((job.tInfo || now) - job.t0) / 1000).toFixed(1)}s total=${((now - job.t0) / 1000).toFixed(1)}s size=${(job.size / 1e6).toFixed(1)}MB`);
+        if (job.clicked) stats.ev('dl_ok', job.site);
         return;
       }
-      const blocked = BLOCK.test(errTail);
-      if (px && blocked) markBad(px);
-      if (blocked && i + 1 < job.cands.length && i < 3) {               // blocked: switch to the next connection and try again
-        console.log(`[job] ${key} blocked on try ${i + 1}, retrying`);
+      if (job.tooBig || job.timedOut) {
+        job.status = 'error'; job.error = job.tooBig ? 'This file is too large for this server.' : 'The download took too long and was stopped.'; byKey.delete(key); job.noInfo(new Error(job.error));
+        try { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); } catch {}
+        if (job.clicked) stats.ev('dl_fail', job.site); return;
+      }
+      pool.fail(a, errTail);
+      const blocked = pool.BLOCK.test(errTail);
+      if (blocked && i + 1 < job.plan.length) {               // blocked: switch to the next connection and try again
+        console.log(`[job] ${job.site} blocked on try ${i + 1}, retrying`);
         job.stage = 'Retrying'; job.pct = 0; job.file = null;
         try { for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true, recursive: true }); } catch {}
         return run(i + 1);
       }
       job.status = 'error'; job.error = friendly(errTail); byKey.delete(key); job.noInfo(new Error(job.error));
-      console.log(`[job] ${key} FAILED: ${errTail.slice(-300).replace(/\s+/g, ' ')}`);
+      console.log(`[job] ${job.site} FAILED: ${pool.scrub(errTail.slice(-300))}`);
+      if (job.clicked) stats.ev('dl_fail', job.site);
     });
   };
   run(0);
@@ -194,18 +204,24 @@ app.use(express.static(path.join(__dirname, 'public'), { index: false, maxAge: '
 const drive = require('./drive')(app);
 const hits = new Map(); setInterval(() => hits.clear(), 60000);
 const limited = (req, res) => { const n = (hits.get(req.ip) || 0) + 1; hits.set(req.ip, n); if (n > 40) { res.status(429).json({ error: 'Too many requests. Wait a minute.' }); return true; } };
+const stats = require('./stats')(app, { limited });
+const claim = job => { if (job.clicked) return; job.clicked = true; stats.ev('dl', job.site); if (job.status === 'done') stats.ev('dl_ok', job.site); else if (job.status === 'error') stats.ev('dl_fail', job.site); };
+let diskTotal = 0; const diskFull = () => diskTotal > MAX_DISK_BYTES * 0.9;
 const sendInfo = (res, v) => res.json(Object.assign({ thumbnail: !!v.thumbnail }, v.shape));
 
+app.get('/api/cookies-status', (req, res) => { if (!limited(req, res)) res.json(pool.cookieStatus()); });   // counts only
+app.get('/api/proxy-status', (req, res) => { if (!limited(req, res)) res.json(pool.proxyStatus()); });    // counts only
 app.get('/api/sites', (_, res) => res.json({ sites: SITES.map(x => Object.assign({ slug: seo.PAGES[x.id].slug }, x)) }));
 
 app.post('/api/info', (req, res) => {
   if (limited(req, res)) return;
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const site = siteOf(url); res.on('finish', () => stats.ev(res.statusCode < 400 ? 'info_ok' : 'info_fail', site));
   if (drive.isDrive(url)) return drive.info(req, res, url);
   const c = infoCache.get(url); if (c && Date.now() - c.t < 300000) return sendInfo(res, c);
   const ex = jobs.get(byKey.get(url + '|1080')); let p;
   if (ex && ex.status !== 'error') p = ex.infoP;
-  else if (SPEC && running().length < MAX_JOBS && running().filter(j => j.ip === req.ip).length < PER_IP) p = startJob(url, '1080', req.ip).infoP;
+  else if (SPEC && !diskFull() && running().length < MAX_JOBS && running().filter(j => j.ip === req.ip).length < PER_IP) p = startJob(url, '1080', req.ip).infoP;
   if (p) return p.then(v => sendInfo(res, v)).catch(e => res.status(422).json({ error: e.message }));
   getInfo(url, (err, v) => err ? res.status(422).json({ error: err.message }) : sendInfo(res, v));
 });
@@ -251,11 +267,12 @@ app.post('/api/download', (req, res) => {
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (drive.isDrive(url)) return res.status(400).json({ error: 'Use the Drive download button.' });
   const q = String(req.body.quality || '1080'); if (!okQuality(q)) return res.status(400).json({ error: 'Bad quality' });
-  const ex = jobs.get(byKey.get(url + '|' + q)); if (ex && ex.status !== 'error') return res.json({ id: ex.id });   // already running or ready: reuse
+  const ex = jobs.get(byKey.get(url + '|' + q)); if (ex && ex.status !== 'error') { claim(ex); return res.json({ id: ex.id }); }   // already running or ready: reuse
   const r = running();
+  if (diskFull()) return res.status(503).json({ error: 'Server is busy. Try again in a few minutes.' });
   if (r.length >= MAX_JOBS) return res.status(503).json({ error: 'Server is busy. Try again in a minute.' });
   if (r.filter(j => j.ip === req.ip).length >= PER_IP) return res.status(429).json({ error: `Max ${PER_IP} downloads at once. Wait for one to finish.` });
-  res.json({ id: startJob(url, q, req.ip).id });
+  const nj = startJob(url, q, req.ip); claim(nj); res.json({ id: nj.id });
 });
 
 app.get('/api/jobs/:id', (req, res) => {
@@ -276,11 +293,25 @@ app.get('/api/jobs/:id/file', (req, res) => {
   res.download(j.file, j.name);
 });
 
-setInterval(() => {
-  for (const [id, j] of jobs) if (Date.now() - j.created > TTL && j.status !== 'running') {
-    fs.rm(j.dir, { recursive: true, force: true }, () => {}); jobs.delete(id); if (byKey.get(j.key) === id) byKey.delete(j.key);
-  }
+const removeJob = (id, j) => { fs.rm(j.dir, { recursive: true, force: true }, () => {}); jobs.delete(id); if (byKey.get(j.key) === id) byKey.delete(j.key); };
+setInterval(() => {                                   // old finished/failed downloads are deleted automatically
+  for (const [id, j] of jobs) if (Date.now() - j.created > TTL && j.status !== 'running') removeJob(id, j);
 }, 60000);
+// Disk guard: stops oversized or stuck downloads and deletes the oldest finished files first when the disk limit is reached.
+setInterval(() => {
+  let total = 0;
+  for (const j of jobs.values()) {
+    j.diskb = diskBytes(j.dir); total += j.diskb;
+    if (j.status !== 'running' || !j.p) continue;
+    if (j.diskb > MAX_JOB_BYTES) { j.tooBig = true; j.p.kill('SIGKILL'); }
+    else if (Date.now() - j.created > MAX_RUN_MS) { j.timedOut = true; j.p.kill('SIGKILL'); }
+  }
+  if (total > MAX_DISK_BYTES) {
+    const old = [...jobs.entries()].filter(([, j]) => j.status !== 'running').sort((x, y) => x[1].created - y[1].created);
+    for (const [id, j] of old) { removeJob(id, j); total -= j.diskb || 0; if (total <= MAX_DISK_BYTES * 0.7) break; }
+  }
+  diskTotal = total;
+}, 10000);
 // keep yt-dlp fresh (pip install): sites change often
 const upd = () => { if (!process.env.YTDLP_PATH) execFile('pip3', ['install', '-U', '--break-system-packages', 'yt-dlp[default]'], { timeout: 180000 }, () => {}); };
 upd(); setInterval(upd, 12 * 3600e3);

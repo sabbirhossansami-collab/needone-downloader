@@ -63,3 +63,25 @@ Server logs print "[job] ... extract=Xs total=Ys size=ZMB" so you can see where 
 - Set BASE_URL to your real domain so canonical links and the sitemap use it.
 - To do (outside the code): use your own domain (not onrender.com), add the site to Google Search Console and Bing Webmaster Tools and submit /sitemap.xml, get backlinks (your Facebook page, Telegram, WhatsApp community, YouTube descriptions), keep adding useful blog posts, keep the site fast.
 - Support/contact details live in SUPPORT at the top of seo.js.
+
+## Cookies (YouTube) on Render
+1. Use a throwaway Google account (not your main one). Log in to YouTube in a private window, export cookies.txt with a "cookies.txt" browser extension, then close the window.
+2. Render > your service > Environment > Secret Files: add cookies1.txt (and cookies2.txt ...). They appear in /etc/secrets/.
+3. Environment variable:  YTDLP_COOKIES=/etc/secrets/cookies1.txt,/etc/secrets/cookies2.txt   (one path also works)
+- Checked at start: "[cookies] cookie file N: OK / MISSING / EXPIRED / INVALID / REJECTED" (values are never logged). Files inside the app folder are refused.
+- A cookie that fails with a login/bot error rests for 30 minutes and the next one is used. Cookies are used for YouTube links only.
+- Each call gets a private temp copy (mode 600) that is deleted afterwards, so read-only Secret Files work.
+- GET /api/cookies-status -> {total, healthy, cooling}   GET /api/proxy-status -> counts only.
+- Order of tries (max 4): cookie+residential -> cookie+direct -> no cookie+residential -> direct. A proxy that fails 3 times in a row rests for 15 minutes.
+- Log line per request:  [extract] site=youtube.com cookie=1 proxy=residential try=1 took=3.2s
+- Never commit cookie files (.gitignore and .dockerignore already ignore cookies*.txt and *.cookies).
+
+## Disk safety
+Finished downloads are deleted after TTL_MIN (20). Each download is limited to MAX_JOB_MB (2000) and MAX_RUN_MIN (30); when all downloads together pass MAX_DISK_MB (4000) the oldest finished files are deleted first and new downloads wait. The download folder is wiped at every start.
+
+## Stats (privacy friendly)
+Counts only: no IP stored, no cookie set, Do-Not-Track respected. The Support box shows "Live now" and "Visitors, last 42 h" (STATS_HOURS=24 to change).
+Owner report: /stats?key=YOUR_STATS_KEY (set STATS_KEY first, otherwise the page stays off). On Render free the history is lost at each deploy; set STATS_FILE to a persistent disk path to keep it.
+
+## Legal pages and takedowns
+/terms, /dmca and /privacy are included (have a lawyer review them for your country). To block a link after a valid complaint, add part of it to BLOCKLIST (comma separated), for example BLOCKLIST=watch?v=abc123,fb.watch/xyz.

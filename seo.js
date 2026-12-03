@@ -76,6 +76,40 @@ const POSTS = [
 ];
 const BY_POST = Object.fromEntries(POSTS.map(p => [p.slug, p]));
 
+
+const UPDATED = 'December 3, 2026';
+const LEGAL = {
+  terms: { title: 'Terms of Service', desc: 'The rules for using NEEDONE Downloader.', body: (S) => `<p><i>Last updated: ${UPDATED}</i></p>
+<h2>1. The service</h2><p>NEEDONE Downloader is a free tool that lets you save media from links that you provide. By using it you agree to these terms. If you do not agree, please do not use the service.</p>
+<h2>2. Your responsibility</h2><p>You are responsible for what you download and how you use it. Only download content that you own, that is in the public domain, that is licensed for downloading, or that you have permission to save. Respect the copyright, the license and the terms of the original platform.</p>
+<p>You must not use the service to infringe someone else's rights, to download private content without permission, to get around paid or protected content, or to overload the service with automated or bulk requests.</p>
+<h2>3. We do not host content</h2><p>We do not own, upload or host the media you download. Files are fetched on request and deleted automatically from our server after a short time (about 20 minutes). All content belongs to its respective owners.</p>
+<h2>4. Availability</h2><p>The service is provided “as is” and “as available”. It may change, be limited, or stop at any time, and we may apply usage limits or block abusive traffic or specific links.</p>
+<h2>5. Third parties</h2><p>The tool works with links to third-party websites, which have their own terms. We may show ads from third parties. If you choose to sign in with Google to download a private Drive file, access is limited to read-only use for your own request.</p>
+<h2>6. Disclaimer and liability</h2><p>To the fullest extent allowed by law, we give no warranty of any kind and are not liable for any loss or damage that results from using the service or from content you download.</p>
+<h2>7. Copyright complaints</h2><p>If you believe content is being accessed through this service in a way that infringes your rights, see our <a href="/dmca">DMCA / Copyright</a> page.</p>
+<h2>8. Changes</h2><p>We may update these terms from time to time. Continuing to use the service means you accept the updated terms.</p>
+<h2>9. Contact</h2><p>Questions? Email <a href="mailto:${S.email}">${S.email}</a>.</p>` },
+  dmca: { title: 'DMCA / Copyright Policy', desc: 'How to report copyrighted content and what we do about it.', body: (S) => `<p><i>Last updated: ${UPDATED}</i></p>
+<p>NEEDONE Downloader respects intellectual property. We do not host or store media for people to find: files are fetched on request from the link a visitor enters and are deleted automatically from our server after a short time. When we receive a valid complaint we block the link and remove any copy we hold.</p>
+<h2>How to send a notice</h2><p>Email <a href="mailto:${S.email}">${S.email}</a> with the subject “Copyright notice” and include:</p>
+<ol><li>Your physical or electronic signature (the copyright owner or a person authorized to act for them).</li>
+<li>A description of the copyrighted work you say is being infringed.</li>
+<li>The exact link (URL) of the content, as it would be pasted into our tool.</li>
+<li>Your name, address, phone number and email address.</li>
+<li>A statement that you have a good-faith belief that the use is not authorized by the copyright owner, its agent or the law.</li>
+<li>A statement, under penalty of perjury, that the information in your notice is accurate and that you are the owner or authorized to act for the owner.</li></ol>
+<h2>What we do</h2><p>We review notices promptly. If a notice is complete and valid, we block the link so that it can no longer be processed, and delete any cached copy. Because the original file stays on the source platform, please also report it to that platform (for example YouTube or Facebook), since removal there is the permanent fix.</p>
+<h2>Counter-notice</h2><p>If you believe a link was blocked by mistake, email us a counter-notice with: the blocked link, a statement under penalty of perjury that you believe in good faith it was blocked by mistake or misidentification, your name, address, phone and email, and your signature. We may restore access unless the complainant tells us they have started legal action.</p>
+<h2>False claims</h2><p>Knowingly sending a false notice can have legal consequences. Please send notices only for content you own or are authorized to protect.</p>` },
+  privacy: { title: 'Privacy Policy', desc: 'What NEEDONE Downloader counts, what it stores, and what it does not.', body: (S) => `<p><i>Last updated: ${UPDATED}</i></p>
+<h2>What we count</h2><p>To understand how many people use the site we keep simple counts: visitors per day, how many are online now, and which sites links come from. A visit is a short one-way code made from your connection details and today's date. It is kept only in server memory, it changes every day, and it cannot be turned back into an IP address. We do not store IP addresses, we do not set tracking cookies, and we do not count visitors who send a Do Not Track or Global Privacy Control signal.</p>
+<h2>Links you paste</h2><p>The link is used to read the video and fetch the file for you. It is not connected to a profile of you. Downloaded files are deleted from our server automatically after about 20 minutes. Our hosting provider may keep short technical logs (such as IP addresses) for security and operation.</p>
+<h2>Cookies and browser storage</h2><p>We save your theme and language choice in your browser. If you choose “Sign in with Google” to download a private Drive file, we set one session cookie; the Google access token stays in server memory for up to about an hour, is never saved to disk, and is revoked when you sign out.</p>
+<h2>Third parties</h2><p>Fonts, icons and flags are loaded from external services, and ad networks (when ads are enabled) may use their own cookies. These services can see your IP address when your browser loads their files, under their own privacy policies.</p>
+<h2>Your choices</h2><p>You can block cookies in your browser, send a Do Not Track signal, or sign out at any time. For questions or requests, email <a href="mailto:${S.email}">${S.email}</a>.</p>` }
+};
+
 // ---------- helpers ----------
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
@@ -120,7 +154,7 @@ function footer(lang, SITES) {
 <div><h4>${bn ? 'যোগাযোগ ও প্রমোশন' : 'Contact &amp; promotion'}</h4>
 <p>${bn ? 'স্পনসরশিপ, টুল প্রমোশন বা কোলাবোরেশনের জন্য আমাদের সাথে যোগাযোগ করুন। ভিডিও এডিটর আর ক্রিয়েটরদের একটি সক্রিয় কমিউনিটির সামনে আপনার প্রোডাক্ট তুলে ধরুন।' : 'For sponsorships, tool promotions and collaborations, get in touch. Put your product in front of an active community of video editors and creators.'}</p>
 <ul class="clist"><li><a href="mailto:${S.email}">${S.email}</a></li><li><a href="${S.whatsapp}" rel="noopener" target="_blank">WhatsApp</a></li><li><a href="${S.facebook}" rel="noopener" target="_blank">Facebook</a></li><li><a href="${S.telegram}" rel="noopener" target="_blank">Telegram</a></li></ul></div>
-</div><p class="copy">© ${year} ${NAME}. ${bn ? 'সর্বস্বত্ব সংরক্ষিত।' : 'All rights reserved.'}</p></div></footer>`;
+</div><nav class="legal"><a href="/terms">${bn ? 'ব্যবহারের শর্ত' : 'Terms of Service'}</a><a href="/dmca">${bn ? 'DMCA / কপিরাইট' : 'DMCA / Copyright'}</a><a href="/privacy">${bn ? 'গোপনীয়তা নীতি' : 'Privacy Policy'}</a></nav><p class="copy">© ${year} ${NAME}. ${bn ? 'সর্বস্বত্ব সংরক্ষিত।' : 'All rights reserved.'}</p></div></footer>`;
 }
 
 module.exports = function mount(app, { SITES }) {
@@ -170,10 +204,14 @@ ${(o.ld || []).map(l => jsonLd(Object.assign({ '@context': 'https://schema.org' 
       body: `<article class="card art"><p><a href="/blog">← Blog</a></p><h1 style="margin:10px 0 16px">${esc(p.title)}</h1>${p.body}</article>` }));
   });
   app.get('/bn/:slug', (req, res, next) => { const p = BY_SLUG[req.params.slug]; if (!p) return next(); res.type('html').send(platP(req, p, 'bn')); });
-  app.get('/robots.txt', (req, res) => { const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, ''); res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: ${base}/sitemap.xml\n`); });
+  ['terms', 'dmca', 'privacy'].forEach(k => app.get('/' + k, (req, res) => {
+    const L = LEGAL[k];
+    res.type('html').send(render(req, 'page.html', { path: '/' + k, title: `${L.title} | ${NAME}`, desc: L.desc, body: `<article class="card art"><h1 style="margin:6px 0 14px">${esc(L.title)}</h1>${L.body(SUPPORT)}</article>` }));
+  }));
+  app.get('/robots.txt', (req, res) => { const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, ''); res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\nDisallow: /stats\n\nSitemap: ${base}/sitemap.xml\n`); });
   app.get('/sitemap.xml', (req, res) => {
     const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, ''), d = new Date().toISOString().slice(0, 10);
-    const urls = ['/', '/bn', '/blog', ...POSTS.map(p => '/blog/' + p.slug), ...Object.values(PAGES).flatMap(p => [`/${p.slug}`, `/bn/${p.slug}`])];
+    const urls = ['/', '/bn', '/blog', '/terms', '/dmca', '/privacy', ...POSTS.map(p => '/blog/' + p.slug), ...Object.values(PAGES).flatMap(p => [`/${p.slug}`, `/bn/${p.slug}`])];
     res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${base}${u}</loc><lastmod>${d}</lastmod></url>`).join('\n')}\n</urlset>`);
   });
   // platform pages (after the fixed routes)

@@ -91,7 +91,7 @@ function shell(){
   <button id="gb" class="chip" hidden></button><button id="th" class="chip" aria-label="Theme"></button></nav></div></header>`;
   if(!$('#ftr').children.length)$('#ftr').innerHTML=`<footer><div class="wrap"><div class="brand"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>NEEDONE Downloader</div><p>© NEEDONE</p></div></footer>`;
   const setT=x=>{document.documentElement.dataset.theme=x;$('#th').textContent=x==='dark'?'☾':'☀';ls.set('theme',x)};
-  setT(ls.get('theme')||'dark');$('#th').onclick=()=>setT(document.documentElement.dataset.theme==='dark'?'light':'dark');
+  setT(ls.get('theme')||'light');$('#th').onclick=()=>{setT(document.documentElement.dataset.theme==='dark'?'light':'dark');themeChanged()};
   fetch('/api/auth/status').then(r=>r.json()).then(a=>{if(a.signedIn){const g=$('#gb');g.hidden=false;g.textContent='G ✓';g.title=(a.email||'Google')+' (sign out)';g.onclick=()=>fetch('/auth/logout',{method:'POST'}).then(()=>location.reload())}}).catch(()=>{});
   document.addEventListener('click',e=>{if(e.target.closest('[data-support]'))openSupport()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.modal')?.remove()});
@@ -100,15 +100,24 @@ function shell(){
   $('#lm').onclick=e=>{const b=e.target.closest('button');if(b){lang=b.dataset.l;ls.set('lang',lang);applyLang()}};
 }
 
+function presence(){
+  const send=u=>fetch(u,{method:'POST',keepalive:true}).catch(()=>{});
+  send('/api/hit');setInterval(()=>{if(document.visibilityState==='visible')send('/api/ping')},30000);
+}
 function openSupport(){
   const S=window.__SUPPORT||{},bn=lang==='bn';
   const rows=[[bn?'মালিক':'Owner',S.owner,''],[bn?'ফেসবুক প্রোফাইল':'Facebook Profile',bn?'প্রোফাইল দেখুন':'Visit Profile',S.facebook],[`WhatsApp (${S.whatsappNumber})`,bn?'মেসেজ করুন':'Message on WhatsApp',S.whatsapp],[bn?'WhatsApp কমিউনিটি':'WhatsApp Community',bn?'জয়েন করুন':'Join Community',S.community],[bn?'টেলিগ্রাম · ফ্রি রিসোর্স':'Telegram · Free Resources',bn?'টেলিগ্রাম খুলুন':'Open Telegram',S.telegram],['Email',bn?'ইমেইল পাঠান':'Send Email','mailto:'+S.email]];
   const m=document.createElement('div');m.className='modal';
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button class="mx" aria-label="Close">×</button><svg width="64" height="64" viewBox="0 0 40 40" aria-hidden="true" class="mlogo" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>NEEDONE <span>Downloader</span></h3>${rows.map(([a,b,h])=>`<div class="mrow"><span>${esc(a)}</span>${h?`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(b)}</a>`:`<b>${esc(b)}</b>`}</div>`).join('')}</div>`;
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button class="mx" aria-label="Close">×</button><svg width="64" height="64" viewBox="0 0 40 40" aria-hidden="true" class="mlogo" style="border-radius:11px;flex:0 0 auto"><rect width="40" height="40" rx="11" fill="#9dff14"/><path d="M20 9v14m0 0-6-6m6 6 6-6M11 29h18" stroke="#06210a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>NEEDONE <span>Downloader</span></h3><div class="mstats"><div><b id="stLive">…</b><span><i class="dot"></i>${bn?'এখন লাইভ':'Live now'}</span></div><div><b id="stVis">…</b><span id="stLbl">${bn?'ভিজিটর':'Visitors'}</span></div></div>${rows.map(([a,b,h])=>`<div class="mrow"><span>${esc(a)}</span>${h?`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(b)}</a>`:`<b>${esc(b)}</b>`}</div>`).join('')}</div>`;
+  const nf=new Intl.NumberFormat(bn?'bn-BD':'en-US');
+  const load=()=>fetch('/api/stats').then(r=>r.json()).then(s=>{if(!m.isConnected)return;m.querySelector('#stLive').textContent=nf.format(s.live);m.querySelector('#stVis').textContent=nf.format(s.visitors);m.querySelector('#stLbl').textContent=bn?`ভিজিটর · শেষ ${nf.format(s.hours)} ঘণ্টা`:`Visitors · last ${s.hours} h`}).catch(()=>{});
+  load();const iv=setInterval(()=>{if(m.isConnected)load();else clearInterval(iv)},15000);
   m.onclick=e=>{if(e.target===m||e.target.closest('.mx'))m.remove()};document.body.appendChild(m);
 }
 // ---- platform logos ----
-const ico=(s,n=20)=>`<img src="https://cdn.simpleicons.org/${s.icon}/${s.color}" width="${n}" height="${n}" alt="" onerror="this.onerror=null;this.src='https://www.google.com/s2/favicons?domain=${s.hosts[0]}&sz=64'">`;
+const isLight=()=>document.documentElement.dataset.theme==='light',XC=()=>isLight()?'111111':'ffffff';
+const LIGHTC={'25F4EE':'111111','9AA0A6':'4B5563','FFFFFF':'111111'};   // dark-friendly logo colors on the light theme
+const ico=(s,n=20)=>`<img src="https://cdn.simpleicons.org/${s.icon}/${isLight()&&LIGHTC[s.color]||s.color}" width="${n}" height="${n}" alt="" onerror="this.onerror=null;this.src='https://www.google.com/s2/favicons?domain=${s.hosts[0]}&sz=64'">`;
 function setSite(id){
   if(id&&!SITES.length)return;   // keep the server-rendered heading until the site list arrives
   curSite=id;const s=SITES.find(x=>x.id===id),p=$('#plat'),h=$('#h1'),sb=$('#sub');if(!p)return;
@@ -119,10 +128,12 @@ function setSite(id){
 const route=()=>{const id=window.__SITE||location.hash.slice(1);setSite(SITES.some(s=>s.id===id)?id:null)};
 
 // ---- home ----
+const renderSites=()=>{const el=$('#sites');if(el)el.innerHTML=SITES.map(s=>`<a class="site" href="${location.pathname.startsWith('/bn')?'/bn':''}/${s.slug}">${ico(s)}${esc(s.name)}</a>`).join('')};
+function themeChanged(){renderSites();setSite(curSite);if(lastResult&&!interim)renderResult(lastResult.j,lastResult.v)}
 function home(){
   const url=$('#url'),msg=$('#msg'),go=$('#go');let timer;
   fetch('/api/sites').then(r=>r.json()).then(j=>{SITES=j.sites;
-    $('#sites').innerHTML=SITES.map(s=>`<a class="site" href="${location.pathname.startsWith('/bn')?'/bn':''}/${s.slug}">${ico(s)}${esc(s.name)}</a>`).join('');route()}).catch(()=>{});
+    renderSites();route()}).catch(()=>{});
   window.addEventListener('hashchange',()=>{route();scrollTo({top:0,behavior:'smooth'});url.focus()});
   // start reading the link while the person is still on the home page, so the next page opens instantly
   const prefetch=()=>{const v=url.value.trim();if(!validUrl(v)||(pre&&pre.v===v))return;pre={v,p:api('/api/info',{url:v}),pv:api('/api/preview?url='+encodeURIComponent(v)).catch(()=>null)};pre.p.catch(()=>{})};
@@ -174,7 +185,7 @@ function skeleton(){
 function renderResult(j,v){
   if(j.kind==='file')return renderFile(j,v);
   const q=j.videos.find(x=>x.h<=1080)||j.videos[j.videos.length-1],site=(j.site||'').toUpperCase(),su=encodeURIComponent(location.origin);
-  const sh=[['facebook','1877F2','https://www.facebook.com/sharer/sharer.php?u='+su],['x','ffffff','https://twitter.com/intent/tweet?url='+su],['whatsapp','25D366','https://wa.me/?text='+su],['telegram','26A5E4','https://t.me/share/url?url='+su]];
+  const sh=[['facebook','1877F2','https://www.facebook.com/sharer/sharer.php?u='+su],['x',XC(),'https://twitter.com/intent/tweet?url='+su],['whatsapp','25D366','https://wa.me/?text='+su],['telegram','26A5E4','https://t.me/share/url?url='+su]];
   $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
   <div class="card vid"><div class="th"><img referrerpolicy="no-referrer" src="${j.thumbnail?'/api/thumb?url='+encodeURIComponent(v):''}" alt=""><span>${dur(j.duration)}</span></div>
   <div><span class="badge">${esc(site)}</span><h2 class="ttl">${esc(j.title||'')}</h2>
@@ -188,7 +199,7 @@ function renderResult(j,v){
   bindBack();fillAds($('#result'));
   wire(j,v);
 }
-const shareHtml=()=>{const su=encodeURIComponent(location.origin);return t('share')+' '+[['facebook','1877F2','https://www.facebook.com/sharer/sharer.php?u='+su],['x','ffffff','https://twitter.com/intent/tweet?url='+su],['whatsapp','25D366','https://wa.me/?text='+su],['telegram','26A5E4','https://t.me/share/url?url='+su]].map(([n,c,u])=>`<button data-u="${u}" aria-label="${n}"><img src="https://cdn.simpleicons.org/${n}/${c}" alt=""></button>`).join('')+'<button data-copy aria-label="Copy link">🔗</button>'};
+const shareHtml=()=>{const su=encodeURIComponent(location.origin);return t('share')+' '+[['facebook','1877F2','https://www.facebook.com/sharer/sharer.php?u='+su],['x',XC(),'https://twitter.com/intent/tweet?url='+su],['whatsapp','25D366','https://wa.me/?text='+su],['telegram','26A5E4','https://t.me/share/url?url='+su]].map(([n,c,u])=>`<button data-u="${u}" aria-label="${n}"><img src="https://cdn.simpleicons.org/${n}/${c}" alt=""></button>`).join('')+'<button data-copy aria-label="Copy link">🔗</button>'};
 function wire(j,v){
   $('#result').onclick=e=>{
     const d=e.target.closest('.dlb');if(d)return d.dataset.file?dlFile(d,j,v):dl(d,d.dataset.q,v);
@@ -233,4 +244,4 @@ async function dl(btn,q,v){
   setTimeout(()=>{bt.innerHTML=orig;btn.style.setProperty('--p','0%');delete btn.dataset.busy},3000);
 }
 
-shell();if($('#home'))home();applyLang();fillAds();
+shell();presence();if($('#home'))home();applyLang();fillAds();
