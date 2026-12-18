@@ -116,6 +116,68 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 const tpl = f => fs.readFileSync(path.join(__dirname, 'public', f), 'utf8');
 
+
+// Rich content for priority pages (competitor-matched depth, honest claims)
+const RICH = {
+tiktok: {
+ title:'TikTok Video Downloader — No Watermark, Free HD MP4 & MP3 | NEEDONE',
+ desc:'Free TikTok video downloader. Paste a TikTok link and save the video in HD without watermark, or extract the sound as MP3. No sign-up, no app. Works on iPhone, Android and PC.',
+ h1:'TikTok Video Downloader', sub:'Download TikTok videos without watermark in HD. Free. All devices.',
+ extra:`<h2>Download TikTok videos without watermark</h2><p>When you save a video inside the TikTok app, TikTok stamps a moving logo and the creator's username on it. This downloader fetches the clean original version instead, so the file looks exactly as it was posted. You can also save only the sound as MP3 or M4A, which is handy for a trending audio or voice-over.</p>
+<h2>How to copy a TikTok link</h2><ol><li>Open the video in the TikTok app and tap <b>Share</b>.</li><li>Tap <b>Copy link</b>. Short links like vm.tiktok.com and vt.tiktok.com work too.</li><li>Paste the link in the box above and press <b>Download</b>.</li><li>Choose the HD video or the MP3 and save the file.</li></ol>
+<h2>On iPhone, Android and computer</h2><p><b>iPhone:</b> copy the link, open this page in Safari, paste and download. The file goes to Files &gt; Downloads; use Share &gt; Save Video to put it in Photos. <b>Android:</b> paste in Chrome and the MP4 saves to your Downloads folder and gallery. <b>Computer:</b> copy the address from your browser bar and paste it here.</p>
+<h2>What you can and cannot download</h2><p>Public TikTok videos download in the best quality TikTok serves for that video. Videos from private accounts, friends-only videos and deleted videos cannot be downloaded, because they are not public. Only download content you own or have permission to use.</p>`,
+ q:[['Can I download TikTok videos without the watermark?','Yes. The downloader fetches the clean original version of the video, without the moving TikTok logo and username overlay.'],
+ ['Is the TikTok downloader free?','Yes, completely free with no sign-up and no app to install.'],
+ ['Can I save only the sound as MP3?','Yes. Choose the MP3 or M4A option to save just the audio of the video.'],
+ ['Does it work on iPhone?','Yes. Open this page in Safari, paste the link and download. No app or shortcut is needed.'],
+ ['Why did my TikTok download fail?','The video may be private, deleted, or the link may be incomplete. Copy the link again from the Share menu and make sure the account is public.'],
+ ['Is it legal to download TikTok videos?','Download only videos you own or have permission to use, and respect the creator\u2019s rights when you reuse them.']]
+},
+instagram: {
+ title:'Instagram Video Downloader — Download Reels in HD Free | NEEDONE',
+ desc:'Free Instagram video downloader. Paste a Reel or video link and save it in HD as MP4 with sound. No login, no app. Works on iPhone, Android and PC.',
+ h1:'Instagram Video Downloader', sub:'Download Instagram Reels and videos in HD. Free. All devices.',
+ extra:`<h2>Download Instagram Reels and videos in HD</h2><p>Instagram's Save button keeps a Reel inside the app. This downloader gives you the actual MP4 file with its original sound, in the best quality Instagram serves for that post, ready to watch offline, back up, or edit in CapCut, Premiere Pro or After Effects.</p>
+<h2>How to copy an Instagram link</h2><ol><li>Open the Reel or video and tap the <b>Share</b> (paper plane) icon.</li><li>Tap <b>Copy link</b>. On a computer, copy the address from your browser bar.</li><li>Paste the link in the box above and press <b>Download</b>.</li><li>Choose HD and save the MP4 file.</li></ol>
+<h2>On iPhone, Android and computer</h2><p><b>iPhone:</b> paste the link in Safari; the file saves to Files, then Share &gt; Save Video puts it in Photos. <b>Android:</b> paste in Chrome; the MP4 saves to Downloads and your gallery. <b>Computer:</b> paste the post address and the file lands in your Downloads folder.</p>
+<h2>Public posts only</h2><p>Only public Reels and videos can be downloaded. Private account posts need a login, and this tool never asks for your Instagram password — no real downloader should. If a download fails, check that the account is public and copy the link again.</p>`,
+ q:[['Is the Instagram downloader free?','Yes. Free to use, no login and no app to install.'],
+ ['Can I download Instagram Reels in HD?','Yes. You get the best quality Instagram serves for that Reel, as an MP4 with sound.'],
+ ['Can I download private Instagram videos?','No. Only public posts can be downloaded. We never ask for your Instagram password.'],
+ ['Does it work on iPhone and Android?','Yes. Safari on iPhone and Chrome on Android both work, with nothing to install.'],
+ ['Can I save only the audio?','Yes. Choose MP3 or M4A to save just the sound of the Reel.'],
+ ['Why did my Instagram download fail?','The post may be private or deleted, or the link incomplete. Copy the link again from the Share menu.']]
+},
+facebook: {
+ title:'Facebook Video Downloader — Free HD MP4 Download | NEEDONE',
+ desc:'Free Facebook video downloader. Paste a public Facebook video or Reel link and save it as MP4 in HD with sound, or as MP3. No sign-up, no app.',
+ h1:'Facebook Video Downloader', sub:'Download Facebook videos and Reels in HD. Free. All devices.',
+ extra:`<h2>Download Facebook videos in HD with sound</h2><p>Facebook lets you save a video to watch later inside the app, but not as a file. This downloader turns a public Facebook video or Reel link into an MP4 file in the best quality Facebook keeps for that upload, up to 1080p HD, with sound included. You can also save only the audio as MP3.</p>
+<h2>How to copy a Facebook link</h2><ol><li>Open the video or Reel and tap <b>Share</b>.</li><li>Tap <b>Copy link</b>. Short fb.watch links work too.</li><li>Paste the link in the box above and press <b>Download</b>.</li><li>Choose HD, SD or MP3 and save the file.</li></ol>
+<h2>On iPhone, Android and computer</h2><p><b>iPhone:</b> paste in Safari; the file saves to Files &gt; Downloads. <b>Android:</b> paste in Chrome; the MP4 saves to Downloads and your gallery. <b>Computer:</b> open the video on its own page (the address contains /watch, /videos/ or /reel/) and copy that address.</p>
+<h2>What cannot be downloaded</h2><p>Private videos, friends-only posts, closed-group videos and Stories cannot be downloaded, because this tool never logs in to Facebook and only sees what is public. It never asks for your Facebook password. Only download content you own or have permission to use.</p>`,
+ q:[['Is the Facebook video downloader free?','Yes. Free, no sign-up and no app to install.'],
+ ['Can I download Facebook videos in HD?','Yes, when the video was posted in HD you can save up to 1080p with sound.'],
+ ['Can I download private Facebook videos?','No. Only public videos and Reels can be downloaded. We never ask for your password.'],
+ ['Do fb.watch short links work?','Yes. Paste the fb.watch link and the downloader follows it to the video.'],
+ ['Can I save Facebook video audio as MP3?','Yes. Choose MP3 or M4A to save only the sound.'],
+ ['Why is there no HD option?','The video was probably posted below 720p, so Facebook has no HD file for it. You still get the best quality available.']]
+},
+archive: {
+ title:'Internet Archive Downloader — Download Videos, Audio & Files | NEEDONE',
+ desc:'Free Internet Archive downloader. Paste an archive.org item link and download its videos, audio and files fast. No sign-up. Works on phone and PC.',
+ h1:'Internet Archive Downloader', sub:'Download videos, audio and files from archive.org. Free. All devices.',
+ extra:`<h2>Download from the Internet Archive</h2><p>The Internet Archive (archive.org) holds millions of public-domain and freely licensed videos, audio recordings, books and files. Paste an item page link here and this downloader lists the media inside it so you can save the file you need without digging through the item's file list.</p>
+<h2>How to download an archive.org item</h2><ol><li>Open the item page on archive.org.</li><li>Copy the address from your browser bar.</li><li>Paste it in the box above and press <b>Download</b>.</li><li>Choose the video, audio or file quality and save it.</li></ol>
+<h2>Good to know</h2><p>Large items can take a while on slow connections, so pick a smaller quality when one is offered. Respect each item's licence: much of the Archive is public domain, but some items carry Creative Commons conditions such as attribution.</p>`,
+ q:[['Is the Internet Archive downloader free?','Yes. Free to use with no sign-up.'],
+ ['What can I download from archive.org?','Videos, audio and files from public item pages, in the qualities the item offers.'],
+ ['Does it work on phone?','Yes. It works in any mobile browser on Android and iPhone.'],
+ ['Can I download audio only?','Yes, when the item has audio you can save it as MP3 or M4A.']]
+}
+};
+
 function pageData(p, name, lang) {
   const bn = lang === 'bn', audio = p.kind === 'audio', n = bn ? p.bn : name;
   const t = bn
@@ -141,7 +203,7 @@ function pageData(p, name, lang) {
   return t;
 }
 function seoBlock(t) {
-  return `<section id="seo" class="seo"><h2>${esc(t.about)}</h2><p>${esc(t.p1)}</p><p>${esc(t.p2)}</p><h2>${esc(t.steps)}</h2><ol>${t.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol><h2>${esc(t.faq)}</h2>${t.q.map(([a, b]) => `<details class="faq"><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join('')}</section>`;
+  return `<section id="seo" class="seo"><h2>${esc(t.about)}</h2><p>${esc(t.p1)}</p><p>${esc(t.p2)}</p>${t.extra || ''}<h2>${esc(t.steps)}</h2><ol>${t.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol><h2>${esc(t.faq)}</h2>${t.q.map(([a, b]) => `<details class="faq"><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join('')}<p>Need premium tools for editing? Visit <a href="https://needonetools.com">NeedOne Store</a> for Adobe, CapCut Pro, ChatGPT Plus and NEEDONE panels.</p></section>`;
 }
 function footer(lang, SITES) {
   const bn = lang === 'bn', pre = bn ? '/bn' : '', S = SUPPORT, year = new Date().getFullYear();
@@ -186,6 +248,7 @@ ${(o.ld || []).map(l => jsonLd(Object.assign({ '@context': 'https://schema.org' 
   };
   const platP = (req, p, lang) => {
     const site = SITES.find(s => s.id === p.id), t = pageData(p, site.name, lang), pre = lang === 'bn' ? '/bn' : '';
+    const rich = lang === 'en' ? RICH[p.id] : null; if (rich) { t.title = rich.title; t.desc = rich.desc; t.h1 = rich.h1; t.sub = rich.sub; t.q = rich.q; t.extra = rich.extra; }
     const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
     return render(req, 'index.html', { lang, path: `${pre}/${p.slug}`, alt: { en: `/${p.slug}`, bn: `/bn/${p.slug}` }, site: p.id, seo: seoBlock(t), h1: t.h1, sub: t.sub, title: t.title, desc: t.desc,
       ld: [Object.assign(webapp(`${base}${pre}/${p.slug}`, lang), { name: t.h1 }),
