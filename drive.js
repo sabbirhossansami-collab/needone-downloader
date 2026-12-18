@@ -182,10 +182,16 @@ module.exports = function mount(app) {
     } catch (e) { fail(res, e.name === 'AbortError' ? E('NETWORK') : e, req); } finally { clearTimeout(to); }
   }
 
-  // Streams Google -> visitor. Honors Range so browsers can resume large downloads.
+  // Public files: redirect the visitor's browser straight to Google's direct-download
+  // URL (confirm=t skips the large-file virus-scan page, filename comes from Google).
+  // Proxying bytes through this small server broke large files (timeouts/bandwidth).
+  // Signed-in (private) files still stream via the API below, honoring Range.
   app.get('/api/drive/:id/file', async (req, res) => {
     const id = req.params.id; if (!/^[\w-]{10,}$/.test(id)) return fail(res, E('INVALID_LINK'), req);
     const rk = /^[\w-]+$/.test(req.query.rk || '') ? req.query.rk : '';
+    if (!sessionOf(req)) {
+      return res.redirect(302, `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t${rk ? '&resourcekey=' + encodeURIComponent(rk) : ''}`);
+    }
     const ac = new AbortController(); res.on('close', () => ac.abort());
     try {
       const o = await openStream(id, rk, sessionOf(req), req.headers.range, ac.signal);

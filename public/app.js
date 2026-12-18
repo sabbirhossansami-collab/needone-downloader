@@ -219,7 +219,7 @@ function renderFile(j,v){
 async function dlFile(btn,j,v){
   if(btn.dataset.busy)return;btn.dataset.busy=1;btn.classList.add('busy');
   const bt=btn.querySelector('.bt'),orig=bt.innerHTML,m=$('#rmsg');m.textContent='';
-  try{await api('/api/info',{url:v});   // re-check access first, so problems show a clear message instead of a failed download
+  try{if(j.shareId)await api('/api/info',{url:v});   // Drive: no re-check (it failed on large files); browser goes straight to Google
     const a=document.createElement('a');a.href=j.shareId?'/api/frameio/'+j.shareId+'/'+j.id+'/file':'/api/drive/'+j.id+'/file'+(j.rk?'?rk='+encodeURIComponent(j.rk):'');a.download='';document.body.appendChild(a);a.click();a.remove();bt.textContent='✓'}
   catch(e){showErr(m,e,v)}
   btn.classList.remove('busy');setTimeout(()=>{bt.innerHTML=orig;delete btn.dataset.busy},3000);
