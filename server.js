@@ -58,18 +58,53 @@ function friendly(se) {
   if (/unsupported url/i.test(m)) return 'This link does not point to a video.';
   return "Couldn't read this link. Check that it is public.";
 }
-const baseArgs = () => {
+const baseArgs = url => {
   const a = ['--no-warnings'];
   if (process.env.YTDLP_JS !== 'off') a.push('--js-runtimes', process.env.YTDLP_JS || 'node');
+  if (url && siteOf(url) === 'youtube') a.push('--extractor-args', 'youtube:player_client=default,android_vr,tv');
   return a;
 };
+
+// ---- YouTube fast path: public Innertube endpoint (ANDROID_VR client, no account) ----
+// Browser-direct fetch is impossible (YouTube sends no CORS headers), so this runs server-side;
+// Info-only fast path: googlevideo streams 403 past ~1MB without a PO token, so downloads stay on yt-dlp+POT.
+const ytId = url => { const m = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(url); return m && m[1]; };
+const ytCache = new Map();
+async function ytPlayer(url) {
+  const id = ytId(url); if (!id) return null;
+  const c = ytCache.get(id); if (c && Date.now() - c.t < 1800000) return c.v;
+  try {
+    const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+      method: 'POST', signal: AbortSignal.timeout(7000),
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; Quest 3) gzip', 'X-Youtube-Client-Name': '28', 'X-Youtube-Client-Version': '1.65.10' },
+      body: JSON.stringify({ context: { client: { clientName: 'ANDROID_VR', clientVersion: '1.65.10', deviceModel: 'Quest 3', androidSdkVersion: 32, hl: 'en', gl: 'US', osName: 'Android', osVersion: '12L' } }, videoId: id })
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j.streamingData || j.playabilityStatus?.status !== 'OK') { console.log('[yt-fast] ' + (j.playabilityStatus?.status || 'no-streaming')); return null; }
+    const v = { id, title: j.videoDetails?.title || '', duration: +j.videoDetails?.lengthSeconds || 0,
+      thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+      formats: [...(j.streamingData.formats || []), ...(j.streamingData.adaptiveFormats || [])].filter(f => f.url) };
+    ytCache.set(id, { t: Date.now(), v }); return v;
+  } catch { return null; }
+}
+function ytShape(v) {
+  const aud = v.formats.filter(f => f.mimeType.startsWith('audio/mp4')).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
+  const aSize = aud ? +aud.contentLength || 0 : 0, byH = {};
+  v.formats.filter(f => f.height && f.mimeType.includes('avc1')).forEach(f => {
+    const s = (+f.contentLength || 0) + (f.mimeType.includes('mp4a') ? 0 : aSize);
+    if (!byH[f.height] || s >= byH[f.height].size) byH[f.height] = { h: f.height, size: s };
+  });
+  return { title: v.title, duration: v.duration, uploader: '', site: 'Youtube',
+    videos: Object.values(byH).sort((a, b) => b.h - a.h).slice(0, 8), audio: { size: aSize } };
+}
 
 // ---- Info (cached 5 min) ----
 const infoCache = new Map();
 function runInfo(url, cb, i = 0, pl = pool.plan(url), t0 = Date.now()) {
   const a = pl[i]; let cc = null; if (a.ck != null) cc = pool.cookieCopy(a.ck);
-  const args = baseArgs().concat(a.px ? ['--proxy', a.px] : [], cc ? ['--cookies', cc.file] : [], ['-J', '--no-playlist', '--skip-download', '--socket-timeout', '15', '--extractor-retries', '1', url]);
-  execFile(YT, args, { timeout: 45000, maxBuffer: 80e6 }, (err, out, se) => {
+  const args = baseArgs(url).concat(a.px ? ['--proxy', a.px] : [], cc ? ['--cookies', cc.file] : [], ['-J', '--no-playlist', '--skip-download', '--socket-timeout', '10', '--extractor-retries', '1', url]);
+  execFile(YT, args, { timeout: 30000, maxBuffer: 80e6 }, (err, out, se) => {
     if (cc) cc.done();
     if (err) {
       pool.fail(a, se);
@@ -111,7 +146,7 @@ const SPEC = process.env.SPECULATIVE !== 'off';
 let hasAria = false;
 execFile('aria2c', ['--version'], err => { hasAria = !err && process.env.USE_ARIA2 !== 'off'; });
 function buildArgs(url, q, outTpl, a, cookieFile) {
-  const args = baseArgs().concat(['--newline', '--progress', '--print-json', '--no-simulate', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '-N', '16', '--no-mtime', '--restrict-filenames', '-o', outTpl,
+  const args = baseArgs(url).concat(['--newline', '--progress', '--print-json', '--no-simulate', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '-N', '16', '--no-mtime', '--restrict-filenames', '-o', outTpl,
     '--progress-template', 'download:NEEDONE_P:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s']);
   if (a.px) args.push('--proxy', a.px);
   if (cookieFile) args.push('--cookies', cookieFile);
@@ -192,7 +227,7 @@ function startJob(url, q, ip) {
       if (job.clicked) stats.ev('dl_fail', job.site);
     });
   };
-  run(0);
+  run(0);  // download via yt-dlp + PO-token provider; direct googlevideo streams 403 past ~1MB without a PO token
   return job;
 }
 
@@ -213,11 +248,23 @@ app.get('/api/cookies-status', (req, res) => { if (!limited(req, res)) res.json(
 app.get('/api/proxy-status', (req, res) => { if (!limited(req, res)) res.json(pool.proxyStatus()); });    // counts only
 app.get('/api/sites', (_, res) => res.json({ sites: SITES.map(x => Object.assign({ slug: seo.PAGES[x.id].slug }, x)) }));
 
-app.post('/api/info', (req, res) => {
+app.get('/api/pot-status', async (req, res) => {   // is the PO-token server alive? (no secrets)
+  try { const r = await fetch('http://127.0.0.1:4416/ping', { signal: AbortSignal.timeout(3000) }); res.json({ pot: r.ok }); }
+  catch { res.json({ pot: false }); }
+});
+app.post('/api/info', async (req, res) => {
   if (limited(req, res)) return;
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
   const site = siteOf(url); res.on('finish', () => stats.ev(res.statusCode < 400 ? 'info_ok' : 'info_fail', site));
   if (drive.isDrive(url)) return drive.info(req, res, url);
+  if (site === 'youtube') {   // fast path first (~1s); speculative job still starts for Quick download
+    const v = await ytPlayer(url);
+    if (v) {
+      const c = { t: Date.now(), shape: ytShape(v), thumbnail: v.thumbnail }; infoCache.set(url, c);
+      if (SPEC && !diskFull() && running().length < MAX_JOBS && !jobs.get(byKey.get(url + '|1080'))) startJob(url, '1080', req.ip);
+      return sendInfo(res, c);
+    }
+  }
   const c = infoCache.get(url); if (c && Date.now() - c.t < 300000) return sendInfo(res, c);
   const ex = jobs.get(byKey.get(url + '|1080')); let p;
   if (ex && ex.status !== 'error') p = ex.infoP;
@@ -305,6 +352,7 @@ setInterval(() => {
     if (j.status !== 'running' || !j.p) continue;
     if (j.diskb > MAX_JOB_BYTES) { j.tooBig = true; j.p.kill('SIGKILL'); }
     else if (Date.now() - j.created > MAX_RUN_MS) { j.timedOut = true; j.p.kill('SIGKILL'); }
+    else if (!j.tInfo && Date.now() - j.created > 100000) { j.timedOut = true; j.p.kill('SIGKILL'); }
   }
   if (total > MAX_DISK_BYTES) {
     const old = [...jobs.entries()].filter(([, j]) => j.status !== 'running').sort((x, y) => x[1].created - y[1].created);

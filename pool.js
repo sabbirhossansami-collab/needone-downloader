@@ -75,7 +75,8 @@ function plan(url) {
   const px = [...healthy(RES), ...healthy(DC)], cks = YT_HOST.test(host) ? cHealthy() : [];
   if (YT_HOST.test(host) && ck.length && !cks.length && Date.now() - lastWarn > 600e3) { lastWarn = Date.now(); console.log('[cookies] all cookies unhealthy'); }
   const A = [];
-  if (px.length && cks.length) A.push({ ck: cks[0], px: px[0] });                         // 1. cookie + residential
+  if (YT_HOST.test(host)) A.push({ ck: null, px: null });                                  // 1. YouTube: no-cookie + PO token first (stale cookies poison extraction)
+  if (px.length && cks.length) A.push({ ck: cks[0], px: px[0] });                         // 2. cookie + residential
   const rest = px.length ? cks.slice(1) : cks;                                            // cookies not tried yet
   if (cks.length) A.push({ ck: rest.length ? rest[0] : cks[0], px: null });               // 2. cookie + direct (a different cookie when there is one)
   if (!px.length) rest.slice(1, 3).forEach(c => A.push({ ck: c, px: null }));             //    no proxy: keep rotating cookies (max 3 cookie tries)

@@ -161,7 +161,7 @@ function renderInterim(pv,v){
   <div class="card vid"><div class="th"><img referrerpolicy="no-referrer" src="${esc(pv.thumbnail||'')}" alt=""></div><div><span class="badge">${esc((pv.site||'').toUpperCase())}</span><h2 class="ttl">${esc(pv.title)}</h2><div class="share">${shareHtml()}</div></div></div>
   <div class="card"><b>⚡ ${t('quick')}</b><div class="q"><button class="dlb qb" data-q="1080"><span class="bt">${t('qv')}<small>MP4</small></span></button><button class="dlb qb a" data-q="m4a"><span class="bt">${t('qa')}<small>M4A</small></span></button></div></div>
   <div data-ad="result_mid"></div><h2 style="margin-top:26px">${t('all')}</h2><div class="card" id="fmts"><div class="sk" style="height:46px;margin:8px 0"></div><div class="sk" style="height:46px;margin:8px 0"></div><div class="sk" style="height:46px;margin:8px 0"></div></div><div id="rmsg" class="msg" role="alert"></div>`;
-  bindBack();fillAds($('#result'));wire({},v);
+  bindBack();fillAds($('#result'));wire({},v);const t0=Date.now(),iv=setInterval(()=>{const f=$('#fmts');if(!f||!f.querySelector('.sk'))return clearInterval(iv);const s=Math.round((Date.now()-t0)/1000);if(s>=8)f.insertAdjacentHTML('beforeend','<p class="msg">'+s+'s…</p>')},4000);
 }
 function finishResult(j,v){
   if(interim&&$('#fmts')&&document.querySelector('#result .dlb[data-busy]')){updateResult(j)}   // a download is already running: don't redraw the page under it
