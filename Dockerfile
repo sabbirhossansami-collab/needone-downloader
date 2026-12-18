@@ -1,11 +1,10 @@
-FROM node:20-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg aria2 python3 python3-pip curl ca-certificates git && rm -rf /var/lib/apt/lists/*
+FROM node:22-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg aria2 python3 python3-pip curl ca-certificates git build-essential libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev && rm -rf /var/lib/apt/lists/*
 # pip install (not the single-file binary): faster start, includes the YouTube JS challenge solver
-RUN pip3 install --no-cache-dir --break-system-packages -U "yt-dlp[default]"
-# Optional: PO-token provider (reduces "Sign in to confirm you're not a bot" blocks). The build never fails if this step fails.
-RUN (pip3 install --no-cache-dir --break-system-packages -U bgutil-ytdlp-pot-provider \
-  && git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider /opt/pot \
-  && cd /opt/pot/server && npm ci --silent && npx tsc) || echo "pot provider skipped"
+RUN pip3 install --no-cache-dir --break-system-packages -U "yt-dlp[default]" bgutil-ytdlp-pot-provider
+# PO-token provider server (bgutil): needs Node >=22 + canvas native deps above.
+RUN git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider /opt/pot \
+  && cd /opt/pot/server && npm ci && npx tsc && ls build/main.js
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev

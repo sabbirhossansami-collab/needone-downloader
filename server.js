@@ -269,7 +269,8 @@ app.post('/api/info', async (req, res) => {
   const ex = jobs.get(byKey.get(url + '|1080')); let p;
   if (ex && ex.status !== 'error') p = ex.infoP;
   else if (SPEC && !diskFull() && running().length < MAX_JOBS && running().filter(j => j.ip === req.ip).length < PER_IP) p = startJob(url, '1080', req.ip).infoP;
-  if (p) return p.then(v => sendInfo(res, v)).catch(e => res.status(422).json({ error: e.message }));
+  if (p) { const race = Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('The platform blocked this request. Please try again in a moment.')), 25000))]);
+    return race.then(v => sendInfo(res, v)).catch(e => res.status(422).json({ error: e.message })); }
   getInfo(url, (err, v) => err ? res.status(422).json({ error: err.message }) : sendInfo(res, v));
 });
 
