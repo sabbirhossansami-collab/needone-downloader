@@ -120,7 +120,7 @@ const tpl = f => fs.readFileSync(path.join(__dirname, 'public', f), 'utf8');
 // Rich content for priority pages (competitor-matched depth, honest claims)
 const RICH = {
 tiktok: {
- title:'TikTok Video Downloader — No Watermark, Free HD MP4 & MP3 | NEEDONE',
+ title:'TikTok Video Downloader — No Watermark, Free HD MP4 & MP3 | NeedOne Tools',
  desc:'Free TikTok video downloader. Paste a TikTok link and save the video in HD without watermark, or extract the sound as MP3. No sign-up, no app. Works on iPhone, Android and PC.',
  h1:'TikTok Video Downloader', sub:'Download TikTok videos without watermark in HD. Free. All devices.',
  extra:`<h2>Download TikTok videos without watermark</h2><p>When you save a video inside the TikTok app, TikTok stamps a moving logo and the creator's username on it. This downloader fetches the clean original version instead, so the file looks exactly as it was posted. You can also save only the sound as MP3 or M4A, which is handy for a trending audio or voice-over.</p>
@@ -135,7 +135,7 @@ tiktok: {
  ['Is it legal to download TikTok videos?','Download only videos you own or have permission to use, and respect the creator\u2019s rights when you reuse them.']]
 },
 instagram: {
- title:'Instagram Video Downloader — Download Reels in HD Free | NEEDONE',
+ title:'Instagram Video Downloader — Download Reels in HD Free | NeedOne Tools',
  desc:'Free Instagram video downloader. Paste a Reel or video link and save it in HD as MP4 with sound. No login, no app. Works on iPhone, Android and PC.',
  h1:'Instagram Video Downloader', sub:'Download Instagram Reels and videos in HD. Free. All devices.',
  extra:`<h2>Download Instagram Reels and videos in HD</h2><p>Instagram's Save button keeps a Reel inside the app. This downloader gives you the actual MP4 file with its original sound, in the best quality Instagram serves for that post, ready to watch offline, back up, or edit in CapCut, Premiere Pro or After Effects.</p>
@@ -150,7 +150,7 @@ instagram: {
  ['Why did my Instagram download fail?','The post may be private or deleted, or the link incomplete. Copy the link again from the Share menu.']]
 },
 facebook: {
- title:'Facebook Video Downloader — Free HD MP4 Download | NEEDONE',
+ title:'Facebook Video Downloader — Free HD MP4 Download | NeedOne Tools',
  desc:'Free Facebook video downloader. Paste a public Facebook video or Reel link and save it as MP4 in HD with sound, or as MP3. No sign-up, no app.',
  h1:'Facebook Video Downloader', sub:'Download Facebook videos and Reels in HD. Free. All devices.',
  extra:`<h2>Download Facebook videos in HD with sound</h2><p>Facebook lets you save a video to watch later inside the app, but not as a file. This downloader turns a public Facebook video or Reel link into an MP4 file in the best quality Facebook keeps for that upload, up to 1080p HD, with sound included. You can also save only the audio as MP3.</p>
@@ -165,7 +165,7 @@ facebook: {
  ['Why is there no HD option?','The video was probably posted below 720p, so Facebook has no HD file for it. You still get the best quality available.']]
 },
 archive: {
- title:'Internet Archive Downloader — Download Videos, Audio & Files | NEEDONE',
+ title:'Internet Archive Downloader — Download Videos, Audio & Files | NeedOne Tools',
  desc:'Free Internet Archive downloader. Paste an archive.org item link and download its videos, audio and files fast. No sign-up. Works on phone and PC.',
  h1:'Internet Archive Downloader', sub:'Download videos, audio and files from archive.org. Free. All devices.',
  extra:`<h2>Download from the Internet Archive</h2><p>The Internet Archive (archive.org) holds millions of public-domain and freely licensed videos, audio recordings, books and files. Paste an item page link here and this downloader lists the media inside it so you can save the file you need without digging through the item's file list.</p>
@@ -181,7 +181,7 @@ archive: {
 function pageData(p, name, lang) {
   const bn = lang === 'bn', audio = p.kind === 'audio', n = bn ? p.bn : name;
   const t = bn
-    ? { h1: audio ? `${n} ডাউনলোডার` : `${n} ভিডিও ডাউনলোডার`, title: `${n} ${audio ? '' : 'ভিডিও '}ডাউনলোডার – ${audio ? 'MP3 ও M4A ফ্রি' : 'HD, 2K, 4K ফ্রি'} | NEEDONE`,
+    ? { h1: audio ? `${n} ডাউনলোডার` : `${n} ভিডিও ডাউনলোডার`, title: `${n} ${audio ? '' : 'ভিডিও '}ডাউনলোডার – ${audio ? 'MP3 ও M4A ফ্রি' : 'HD, 2K, 4K ফ্রি'} | NeedOne Tools`,
         desc: `ফ্রি ${n} ডাউনলোডার। লিংক পেস্ট করে ${audio ? 'MP3 বা M4A' : '1080p, 2K বা 4K কোয়ালিটিতে'} নামান। সাইন-আপ লাগে না। ফোন ও পিসি দুটোতেই চলে।`,
         sub: audio ? `${n} থেকে MP3 ও M4A ডাউনলোড করুন। ফ্রি। সব ডিভাইসে।` : `${n} ভিডিও 1080p - 2K - 4K কোয়ালিটিতে ডাউনলোড করুন। ফ্রি। সব ডিভাইসে।`,
         about: `${n} ডাউনলোডার`, steps: `${n} থেকে কীভাবে ডাউনলোড করবেন`, faq: `${n} ডাউনলোডার নিয়ে প্রশ্নোত্তর`,
@@ -190,7 +190,7 @@ function pageData(p, name, lang) {
         s: [`${n}-এর লিংক কপি করুন।`, 'উপরের বক্সে পেস্ট করে Download চাপুন।', 'কোয়ালিটি বেছে ফাইলটা সেভ করুন।'],
         q: [[`${n} ডাউনলোডার কি ফ্রি?`, 'হ্যাঁ। NEEDONE Downloader ফ্রি, সাইন-আপ লাগে না।'], [`কত কোয়ালিটিতে ডাউনলোড করা যায়?`, 'মূল ফাইলে 4K থাকলে রেজাল্ট পেজে 2160p দেখাবে। না থাকলে সবচেয়ে ভালো কোয়ালিটিটা পাবেন।'], ['ফোনে চলে?', 'হ্যাঁ। iPhone-এ Safari আর Android-এ Chrome-এ সাইট খুলে লিংক পেস্ট করুন।']] }
     : { h1: audio ? `${n} Downloader` : `${n} Video Downloader`,
-        title: audio ? `${n} Downloader – Save Audio as MP3 & M4A | NEEDONE` : p.kind === 'file' ? `${n} Downloader – Download Files & Videos | NEEDONE` : `${n} Video Downloader – Download in HD, 2K & 4K | NEEDONE`,
+        title: audio ? `${n} Downloader – Save Audio as MP3 & M4A | NeedOne Tools` : p.kind === 'file' ? `${n} Downloader – Download Files & Videos | NeedOne Tools` : `${n} Video Downloader – Download in HD, 2K & 4K | NeedOne Tools`,
         desc: audio ? `Free ${n} downloader. Paste a link and save ${p.what} as MP3 or M4A. No sign-up. Works on phone and PC.` : p.kind === 'file' ? `Free ${n} downloader. Paste the link and download ${p.what} fast. No sign-up. Works on phone and PC.` : `Free ${n} video downloader. Paste a link and save ${p.what} in 1080p, 2K or 4K, or as MP3. No sign-up. Works on phone and PC.`,
         sub: audio ? `Download ${n} ${p.what} as MP3 and M4A. Free. All devices.` : `Download ${n} videos in 1080p - 2K - 4K resolution. Free. All devices.`,
         about: `About the ${n} downloader`, steps: `How to download from ${n}`, faq: `${n} downloader FAQ`,
@@ -242,9 +242,9 @@ ${(o.ld || []).map(l => jsonLd(Object.assign({ '@context': 'https://schema.org' 
       : `<section id="seo" class="seo"><h2>Free online video downloader for 25+ sites</h2><p>NEEDONE Downloader saves videos, audio and free resources from Facebook, YouTube, Instagram, TikTok, X, Google Drive and more. Paste a link, choose a quality up to 4K, and save the file. No sign-up and nothing to install.</p>${grid}</section>`;
     return render(req, 'index.html', { lang, path: bn ? '/bn' : '/', alt: { en: '/', bn: '/bn' }, site: null, seo, h1: bn ? 'লিংক পেস্ট করুন, ফাইল নামান' : 'Paste a link. Get the file.',
       sub: bn ? '1080p - 2K - 4K কোয়ালিটিতে ভিডিও ডাউনলোড করুন। ফ্রি। সব ডিভাইসে।' : 'Download videos in 1080p - 2K - 4K resolution. Free. All devices.',
-      title: bn ? 'ভিডিও ডাউনলোডার – ফেসবুক, ইউটিউব, ইনস্টাগ্রাম ভিডিও ফ্রি ডাউনলোড | NEEDONE' : 'Video Downloader – Download Facebook, YouTube, Instagram & More | NEEDONE',
+      title: bn ? 'ভিডিও ডাউনলোডার – ফেসবুক, ইউটিউব, ইনস্টাগ্রাম ভিডিও ফ্রি ডাউনলোড | NeedOne Tools' : 'Video Downloader – Download Facebook, YouTube, Instagram & More | NeedOne Tools',
       desc: bn ? 'ফ্রি ভিডিও ডাউনলোডার। ফেসবুক, ইউটিউব, ইনস্টাগ্রাম, টিকটক, গুগল ড্রাইভসহ ২৫+ সাইট থেকে HD, 2K, 4K কোয়ালিটিতে ডাউনলোড করুন।' : 'Free video downloader for Facebook, YouTube, Instagram, TikTok, Google Drive and 20+ more sites. Save in HD, 2K or 4K, or as MP3. No sign-up.',
-      ld: [Object.assign(webapp(base, lang), { '@type': 'WebApplication' }), { '@type': 'WebSite', name: NAME, url: base }] });
+      ld: [Object.assign(webapp(base, lang), { '@type': 'WebApplication' }), { '@type': 'WebSite', name: 'NeedOne Tools', alternateName: ['NeedOne', 'NEEDONE Downloader', 'needonetools.com'], url: base }] });
   };
   const platP = (req, p, lang) => {
     const site = SITES.find(s => s.id === p.id), t = pageData(p, site.name, lang), pre = lang === 'bn' ? '/bn' : '';
@@ -264,7 +264,7 @@ ${(o.ld || []).map(l => jsonLd(Object.assign({ '@context': 'https://schema.org' 
     const p = BY_POST[req.params.slug]; if (!p) return next();
     const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
     res.type('html').send(render(req, 'page.html', { path: '/blog/' + p.slug, og: 'article', title: `${p.title} | NEEDONE Downloader`, desc: p.desc,
-      ld: [{ '@type': 'Article', headline: p.title, description: p.desc, datePublished: '2026-12-02', author: { '@type': 'Person', name: SUPPORT.owner }, publisher: { '@type': 'Organization', name: NAME } }],
+      ld: [{ '@type': 'Article', headline: p.title, description: p.desc, datePublished: '2026-12-02', author: { '@type': 'Person', name: SUPPORT.owner }, publisher: { '@type': 'Organization', name: 'NeedOne Tools', alternateName: ['NeedOne', 'needonetools.com'] } }],
       body: `<article class="card art"><p><a href="/blog">← Blog</a></p><h1 style="margin:10px 0 16px">${esc(p.title)}</h1>${p.body}</article>` }));
   });
   app.get('/bn/:slug', (req, res, next) => { const p = BY_SLUG[req.params.slug]; if (!p) return next(); res.type('html').send(platP(req, p, 'bn')); });
