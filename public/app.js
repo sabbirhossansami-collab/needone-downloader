@@ -211,7 +211,7 @@ function wire(j,v){
 function renderFile(j,v){
   $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
   <div class="card vid"><div class="th"><img src="${esc(j.thumbnail)}" alt="" onerror="ficon(this)"></div>
-  <div><span class="badge">GOOGLE DRIVE</span><h2 class="ttl">${esc(j.title||'')}</h2><div class="meta">${[j.mime,mb(j.size)].filter(Boolean).map(esc).join(' · ')}</div><div class="share">${shareHtml()}</div></div></div>
+  <div><span class="badge">${esc((j.site||'GOOGLE DRIVE').toUpperCase())}</span><h2 class="ttl">${esc(j.title||'')}</h2><div class="meta">${[j.mime,mb(j.size)].filter(Boolean).map(esc).join(' · ')}</div><div class="share">${shareHtml()}</div></div></div>
   <div class="card"><b>⚡ ${t('quick')}</b><div class="q one"><button class="dlb qb" data-file="1"><span class="bt">${t('save')}<small>${j.size?mb(j.size):'Original file'}</small></span></button></div></div>
   <div data-ad="result_mid"></div><div id="rmsg" class="msg" role="alert"></div>`;
   bindBack();fillAds($('#result'));wire(j,v);
@@ -220,7 +220,7 @@ async function dlFile(btn,j,v){
   if(btn.dataset.busy)return;btn.dataset.busy=1;btn.classList.add('busy');
   const bt=btn.querySelector('.bt'),orig=bt.innerHTML,m=$('#rmsg');m.textContent='';
   try{await api('/api/info',{url:v});   // re-check access first, so problems show a clear message instead of a failed download
-    const a=document.createElement('a');a.href='/api/drive/'+j.id+'/file'+(j.rk?'?rk='+encodeURIComponent(j.rk):'');a.download='';document.body.appendChild(a);a.click();a.remove();bt.textContent='✓'}
+    const a=document.createElement('a');a.href=j.shareId?'/api/frameio/'+j.shareId+'/'+j.id+'/file':'/api/drive/'+j.id+'/file'+(j.rk?'?rk='+encodeURIComponent(j.rk):'');a.download='';document.body.appendChild(a);a.click();a.remove();bt.textContent='✓'}
   catch(e){showErr(m,e,v)}
   btn.classList.remove('busy');setTimeout(()=>{bt.innerHTML=orig;delete btn.dataset.busy},3000);
 }

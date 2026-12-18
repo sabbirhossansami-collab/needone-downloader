@@ -36,7 +36,8 @@ const SITES = [
   { id: 'uppbeat', name: 'Uppbeat', icon: 'uppbeat', color: '9AA0A6', hosts: ['uppbeat.io'] },
   { id: 'zapsplat', name: 'Zapsplat', icon: 'zapsplat', color: '9AA0A6', hosts: ['zapsplat.com'] },
   { id: 'sonniss', name: 'Sonniss', icon: 'sonniss', color: '9AA0A6', hosts: ['sonniss.com'] },
-  { id: 'archive', name: 'Internet Archive', icon: 'internetarchive', color: '9AA0A6', hosts: ['archive.org'] }
+  { id: 'archive', name: 'Internet Archive', icon: 'internetarchive', color: '9AA0A6', hosts: ['archive.org'] },
+  { id: 'frameio', name: 'Frame.io', icon: 'frameio', color: '9AA0A6', hosts: ['frame.io', 'f.io'] }
 ];
 const HOSTS = SITES.flatMap(s => s.hosts);
 
@@ -237,6 +238,7 @@ const seo = require('./seo');
 seo(app, { SITES });          // server-rendered pages, sitemap, robots (must come before static)
 app.use(express.static(path.join(__dirname, 'public'), { index: false, maxAge: '1h' }));
 const drive = require('./drive')(app);
+const frameio = require('./frameio')(app);
 const hits = new Map(); setInterval(() => hits.clear(), 60000);
 const limited = (req, res) => { const n = (hits.get(req.ip) || 0) + 1; hits.set(req.ip, n); if (n > 40) { res.status(429).json({ error: 'Too many requests. Wait a minute.' }); return true; } };
 const stats = require('./stats')(app, { limited });
@@ -257,6 +259,7 @@ app.post('/api/info', async (req, res) => {
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
   const site = siteOf(url); res.on('finish', () => stats.ev(res.statusCode < 400 ? 'info_ok' : 'info_fail', site));
   if (drive.isDrive(url)) return drive.info(req, res, url);
+  if (frameio.isFrameio(url)) return frameio.info(req, res, url);
   if (site === 'youtube') {   // fast path first (~1s); speculative job still starts for Quick download
     const v = await ytPlayer(url);
     if (v) {
@@ -314,6 +317,7 @@ app.get('/api/thumb', (req, res) => {
 app.post('/api/download', (req, res) => {
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (drive.isDrive(url)) return res.status(400).json({ error: 'Use the Drive download button.' });
+  if (frameio.isFrameio(url)) return res.status(400).json({ error: 'Use the Frame.io download button.' });
   const q = String(req.body.quality || '1080'); if (!okQuality(q)) return res.status(400).json({ error: 'Bad quality' });
   const ex = jobs.get(byKey.get(url + '|' + q)); if (ex && ex.status !== 'error') { claim(ex); return res.json({ id: ex.id }); }   // already running or ready: reuse
   const r = running();

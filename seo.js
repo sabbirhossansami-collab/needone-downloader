@@ -39,7 +39,8 @@ const PAGES = {};
   ['uppbeat', 'uppbeat-downloader', 'audio', 'music tracks', 'Paste the track link and choose MP3 or M4A.', 'আপবিট'],
   ['zapsplat', 'zapsplat-downloader', 'audio', 'sound effects', 'Paste the sound page link to save the audio.', 'জ্যাপস্প্ল্যাট'],
   ['sonniss', 'sonniss-downloader', 'audio', 'sound effects', 'Paste the sound page link to save the audio.', 'সনিস'],
-  ['archive', 'internet-archive-downloader', 'file', 'videos, audio and files', 'Paste the item page link to download its media.', 'ইন্টারনেট আর্কাইভ']
+  ['archive', 'internet-archive-downloader', 'file', 'videos, audio and files', 'Paste the item page link to download its media.', 'ইন্টারনেট আর্কাইভ'],
+  ['frameio', 'frame-io-video-downloader', 'file', 'videos from public share links, original quality', 'Paste a next.frame.io/share or f.io link. The original file downloads straight from Frame.io, so long client videos stay fast.', 'ফ্রেম.আইও']
 ].forEach(([id, slug, kind, what, tip, bn]) => { PAGES[id] = { id, slug, kind, what, tip, bn }; });
 const BY_SLUG = Object.fromEntries(Object.values(PAGES).map(p => [p.slug, p]));
 
