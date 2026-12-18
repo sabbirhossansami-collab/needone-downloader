@@ -63,9 +63,10 @@ const POSTS = [
     body: `<p>Facebook shows videos in a low quality inside the feed, but the original upload is often available in HD. Here is how to save it.</p>
 <ol><li>Open the video on Facebook and tap <b>Share</b>, then <b>Copy link</b>.</li><li>Open the <a href="/facebook-video-downloader">Facebook video downloader</a> and paste the link.</li><li>Press <b>Download</b> and wait a moment while the qualities load.</li><li>Pick 1080p (or 2K/4K if listed) and save the file.</li></ol>
 <p>Only public videos can be downloaded. If a video is private or limited to friends, the downloader cannot reach it. Need only the sound? Choose M4A or MP3 in the format list.</p>` },
-  { slug: 'download-youtube-videos-4k', title: 'How to download YouTube videos in 4K', desc: 'Pick the right quality, understand file sizes, and save YouTube video or audio.',
-    body: `<p>Many YouTube videos are uploaded in 4K, but not all of them. The result page lists exactly which qualities exist, with the file size next to each one.</p>
-<ol><li>Copy the YouTube link (the browser address or the Share button).</li><li>Paste it in the <a href="/youtube-video-downloader">YouTube video downloader</a>.</li><li>Choose 2160p for 4K, 1440p for 2K or 1080p for Full HD.</li></ol>
+  { slug: 'download-youtube-videos-4k', title: 'How to download YouTube videos in 4K', desc: 'YouTube video download is temporarily unavailable on NEEDONE Downloader — thumbnail download in max quality still works. Quality and file-size guide for when it returns.',
+    body: `<p><b>Note:</b> YouTube video download is temporarily unavailable on NEEDONE Downloader. You can still download the video thumbnail in max quality (1280×720) from the <a href="/youtube-video-downloader">YouTube thumbnail downloader</a>. The guide below explains qualities and file sizes for when video download returns.</p>
+<p>Many YouTube videos are uploaded in 4K, but not all of them. The result page lists exactly which qualities exist, with the file size next to each one.</p>
+<ol><li>Copy the YouTube link (the browser address or the Share button).</li><li>Paste it in the <a href="/youtube-video-downloader">YouTube downloader page</a>.</li><li>Choose 2160p for 4K, 1440p for 2K or 1080p for Full HD.</li></ol>
 <p>A 4K file can be several times bigger than 1080p, so on slow internet 1080p is usually the better balance. For music or a voice-over, the audio-only options save time and space.</p>` },
   { slug: 'download-instagram-reels', title: 'How to download Instagram Reels', desc: 'Save public Instagram Reels and videos to your phone or computer.',
     body: `<p>Reels are short, but they are easy to lose in the app. To keep one for reference:</p>
@@ -243,12 +244,12 @@ ${(o.ld || []).map(l => jsonLd(Object.assign({ '@context': 'https://schema.org' 
     const bn = lang === 'bn', pre = bn ? '/bn' : '', base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
     const grid = `<nav class="plinks">${SITES.map(s => `<a href="${pre}/${PAGES[s.id].slug}">${esc(bn ? PAGES[s.id].bn : s.name)}</a>`).join('')}</nav>`;
     const seo = bn
-      ? `<section id="seo" class="seo"><h2>ফ্রি অনলাইন ভিডিও ডাউনলোডার</h2><p>NEEDONE Downloader দিয়ে ফেসবুক, ইউটিউব, ইনস্টাগ্রাম, টিকটক, এক্স, গুগল ড্রাইভসহ ২৫+ সাইট থেকে ভিডিও, অডিও আর ফ্রি রিসোর্স নামানো যায়। লিংক পেস্ট করুন, কোয়ালিটি বেছে নিন, ফাইল সেভ করুন।</p>${grid}</section>`
-      : `<section id="seo" class="seo"><h2>Free online video downloader for 25+ sites</h2><p>NEEDONE Downloader saves videos, audio and free resources from Facebook, YouTube, Instagram, TikTok, X, Google Drive and more. Paste a link, choose a quality up to 4K, and save the file. No sign-up and nothing to install.</p>${grid}</section>`;
+      ? `<section id="seo" class="seo"><h2>ফ্রি অনলাইন ভিডিও ডাউনলোডার</h2><p>NEEDONE Downloader দিয়ে টিকটক (ওয়াটারমার্ক ছাড়া), ফেসবুক, ইনস্টাগ্রাম, এক্স, গুগল ড্রাইভ, Frame.ioসহ ২৫+ সাইট থেকে ভিডিও, অডিও আর ফ্রি রিসোর্স নামানো যায়। ইউটিউবের থাম্বনেইলও max quality-তে নামানো যায় (ইউটিউব ভিডিও ডাউনলোড আপাতত বন্ধ)। লিংক পেস্ট করুন, কোয়ালিটি বেছে নিন, ফাইল সেভ করুন।</p>${grid}</section>`
+      : `<section id="seo" class="seo"><h2>Free online video downloader for 25+ sites</h2><p>NEEDONE Downloader saves videos, audio and free resources from TikTok (no watermark), Instagram, Facebook, X, Google Drive, Frame.io and more. YouTube thumbnails download in max quality too (YouTube video download is temporarily unavailable). Paste a link, choose a quality up to 4K where available, and save the file. No sign-up and nothing to install.</p>${grid}</section>`;
     return render(req, 'index.html', { lang, path: bn ? '/bn' : '/', alt: { en: '/', bn: '/bn' }, site: null, seo, h1: bn ? 'লিংক পেস্ট করুন, ফাইল নামান' : 'Paste a link. Get the file.',
       sub: bn ? '1080p - 2K - 4K কোয়ালিটিতে ভিডিও ডাউনলোড করুন। ফ্রি। সব ডিভাইসে।' : 'Download videos in 1080p - 2K - 4K resolution. Free. All devices.',
-      title: bn ? 'ভিডিও ডাউনলোডার – ফেসবুক, ইউটিউব, ইনস্টাগ্রাম ভিডিও ফ্রি ডাউনলোড | NeedOne Tools' : 'Video Downloader – Download Facebook, YouTube, Instagram & More | NeedOne Tools',
-      desc: bn ? 'ফ্রি ভিডিও ডাউনলোডার। ফেসবুক, ইউটিউব, ইনস্টাগ্রাম, টিকটক, গুগল ড্রাইভসহ ২৫+ সাইট থেকে HD, 2K, 4K কোয়ালিটিতে ডাউনলোড করুন।' : 'Free video downloader for Facebook, YouTube, Instagram, TikTok, Google Drive and 20+ more sites. Save in HD, 2K or 4K, or as MP3. No sign-up.',
+      title: bn ? 'ভিডিও ডাউনলোডার – টিকটক, ফেসবুক, ইনস্টাগ্রাম ভিডিও ফ্রি ডাউনলোড | NeedOne Tools' : 'Video Downloader – TikTok No Watermark, Facebook, Instagram & More | NeedOne Tools',
+      desc: bn ? 'ফ্রি ভিডিও ডাউনলোডার। টিকটক (ওয়াটারমার্ক ছাড়া), ফেসবুক, ইনস্টাগ্রাম, গুগল ড্রাইভ, Frame.ioসহ ২৫+ সাইট থেকে HD কোয়ালিটিতে ডাউনলোড করুন। ইউটিউব থাম্বনেইলও নামানো যায়।' : 'Free video downloader for TikTok (no watermark), Facebook, Instagram, Google Drive, Frame.io and 20+ more sites, plus YouTube thumbnail download. Save in HD or as MP3. No sign-up.',
       ld: [Object.assign(webapp(base, lang), { '@type': 'WebApplication' }), { '@type': 'WebSite', name: 'NeedOne Tools', alternateName: ['NeedOne', 'NEEDONE Downloader', 'needonetools.com'], url: base }] });
   };
   const platP = (req, p, lang) => {
@@ -263,7 +264,7 @@ ${(o.ld || []).map(l => jsonLd(Object.assign({ '@context': 'https://schema.org' 
 
   app.get('/blog.html', (_, res) => res.redirect(301, '/blog'));
   app.get(['/', '/bn', '/bn/'], (req, res) => res.type('html').send(homeP(req, req.path.startsWith('/bn') ? 'bn' : 'en')));
-  app.get('/blog', (req, res) => res.type('html').send(render(req, 'page.html', { path: '/blog', title: 'Blog – Video Downloading Guides | NEEDONE Downloader', desc: 'Guides for downloading videos from Facebook, YouTube, Instagram and Google Drive, and how NEEDONE Downloader works.',
+  app.get('/blog', (req, res) => res.type('html').send(render(req, 'page.html', { path: '/blog', title: 'Blog – Video Downloading Guides | NEEDONE Downloader', desc: 'Guides for downloading videos from Facebook, Instagram and Google Drive, YouTube thumbnails, and how NEEDONE Downloader works.',
     body: `<h1 style="margin:48px 0 24px">Blog</h1>${POSTS.map(p => `<a class="card post" href="/blog/${p.slug}"><b>${esc(p.title)}</b>${esc(p.desc)}</a>`).join('')}` })));
   app.get('/blog/:slug', (req, res, next) => {
     const p = BY_POST[req.params.slug]; if (!p) return next();

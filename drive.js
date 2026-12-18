@@ -217,7 +217,11 @@ module.exports = function mount(app) {
     const id = req.params.id; if (!/^[\w-]{10,}$/.test(id)) return fail(res, E('INVALID_LINK'), req);
     const rk = /^[\w-]+$/.test(req.query.rk || '') ? req.query.rk : '';
     if (!sessionOf(req)) {
-      const fin = await resolveFinal(id, rk).catch(() => null);
+      // Retry: a transient resolve failure used to fall back to confirm=t,
+      // which shows the virus-scan interstitial in a signed-in browser
+      // (Sabbir's public 1.5GB file, 2026-12-18 — file WAS anyone-with-link).
+      let fin = null;
+      for (let i = 0; i < 3 && !fin; i++) fin = await resolveFinal(id, rk).catch(() => null);
       return res.redirect(302, fin || `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t${rk ? '&resourcekey=' + encodeURIComponent(rk) : ''}`);
     }
     const ac = new AbortController(); res.on('close', () => ac.abort());

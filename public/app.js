@@ -30,7 +30,7 @@ en:{h:'Frequently Asked Questions',q:[
 ['Can I save the thumbnail?','Yes. Press Download thumbnail on the result page to save the cover image.'],
 ['Can I download from Google Drive?','Yes. Paste the file link. Files shared with “Anyone with the link” download directly. For a private file, sign in with a Google account that has access when asked. Folders are not supported.'],
 ['Does NEEDONE store my downloads?','Files stay on the server for 20 minutes so your download can finish, then they are deleted automatically.'],
-['Which sites are supported?','YouTube, Facebook, Instagram, TikTok, X, Pinterest, Reddit, Vimeo and many resource sites. See the Supported sites list on this page.']]},
+['Which sites are supported?','TikTok, Facebook, Instagram, X, Pinterest, Reddit, Vimeo and many resource sites, plus YouTube thumbnails (YouTube video download is temporarily unavailable). See the Supported sites list on this page.']]},
 bn:{h:'সাধারণ প্রশ্নোত্তর',q:[
 ['কেন NEEDONE Downloader ব্যবহার করবেন?','এটা দ্রুত আর সহজ: লিংক পেস্ট করুন, কোয়ালিটি বেছে নিন, আর ফাইল একসাথে অনেকগুলো কানেকশনে নামানো হয়। কিছু ইনস্টল করতে হয় না, অ্যাকাউন্টও লাগে না।'],
 ['কম্পিউটারে কীভাবে ডাউনলোড করব?','সাইটে গিয়ে ভিডিওর লিংক পেস্ট করুন, Download চাপুন, তারপর Quick download অথবা লিস্ট থেকে পছন্দের কোয়ালিটি বেছে নিন। ফাইলটা আপনার Downloads ফোল্ডারে সেভ হবে।'],
@@ -41,7 +41,7 @@ bn:{h:'সাধারণ প্রশ্নোত্তর',q:[
 ['থাম্বনেইল সেভ করা যাবে?','হ্যাঁ। রেজাল্ট পেজে Download thumbnail চাপলে কভার ছবিটা সেভ হবে।'],
 ['Google Drive থেকে ডাউনলোড করা যায়?','হ্যাঁ। ফাইলের লিংক পেস্ট করুন। “Anyone with the link” শেয়ার করা ফাইল সরাসরি নামে। প্রাইভেট ফাইলের জন্য, চাইলে, অ্যাক্সেস আছে এমন Google অ্যাকাউন্ট দিয়ে সাইন ইন করুন। ফোল্ডার সাপোর্ট করে না।'],
 ['আমার ডাউনলোড কি সার্ভারে জমা থাকে?','ডাউনলোড শেষ করার জন্য ফাইল সার্ভারে ২০ মিনিট থাকে, তারপর নিজে থেকেই মুছে যায়।'],
-['কোন কোন সাইট সাপোর্ট করে?','YouTube, Facebook, Instagram, TikTok, X, Pinterest, Reddit, Vimeo আর অনেক রিসোর্স সাইট। এই পেজের Supported sites লিস্ট দেখুন।']]}};
+['কোন কোন সাইট সাপোর্ট করে?','TikTok, Facebook, Instagram, X, Pinterest, Reddit, Vimeo আর অনেক রিসোর্স সাইট, সাথে YouTube থাম্বনেইল (YouTube ভিডিও ডাউনলোড আপাতত বন্ধ)। এই পেজের Supported sites লিস্ট দেখুন।']]}};
 
 const SV={link:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',clip:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>',cloud:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 17 12 21 16 17"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/></svg>'};
 const HT={en:{h:'How to Download',s:'Download any video in just three simple steps',st:[['Copy the URL','Copy the video link from the website you want to download from.'],['Paste & Download','Paste the link into the box at the top and press the Download button.'],['Choose Quality','Pick the format and quality you want, then save the file to your device.']]},
