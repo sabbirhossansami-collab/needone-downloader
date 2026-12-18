@@ -15,7 +15,7 @@ const NAME = 'NEEDONE Downloader';
 // id: [slug, kind, what (English), tip, Bengali name]
 const PAGES = {};
 [
-  ['youtube', 'youtube-video-downloader', 'video', 'videos and Shorts', 'Pick 1080p, 2K or 4K when the video offers it, or save only the audio as MP3.', 'ইউটিউব'],
+  ['youtube', 'youtube-video-downloader', 'video', 'video thumbnails in max quality', 'YouTube video download is temporarily unavailable; thumbnail download in max quality (1280×720) still works.', 'ইউটিউব'],
   ['facebook', 'facebook-video-downloader', 'video', 'videos, Reels and Watch videos', 'Copy the link from the Share menu of a public video and paste it here.', 'ফেসবুক'],
   ['instagram', 'instagram-video-downloader', 'video', 'Reels and videos', 'Copy the link from the Share button. Only public posts can be downloaded.', 'ইনস্টাগ্রাম'],
   ['tiktok', 'tiktok-video-downloader', 'video', 'videos', 'Copy the link from the Share button in the TikTok app or website.', 'টিকটক'],
@@ -201,6 +201,10 @@ function pageData(p, name, lang) {
         q: [[`Is the ${n} downloader free?`, 'Yes. NEEDONE Downloader is free to use and needs no sign-up.'],
             [audio ? 'Which audio formats can I get?' : `Can I download ${n} videos in 4K?`, audio ? 'You can save MP3 or M4A.' : 'Yes, when the original is available in 4K the result page lists 2160p. Otherwise you get the best quality available.'],
             ['Does it work on iPhone and Android?', 'Yes. Open the site in Safari (iPhone) or Chrome (Android), paste the link and download.']] };
+  if (p.id === 'youtube') {   // video download temporarily off (2026-12-18): thumbnail only, no false promise
+    if (bn) Object.assign(t, { title: 'ইউটিউব থাম্বনেইল ডাউনলোডার – Max Quality ফ্রি | NeedOne Tools', desc: 'ফ্রি ইউটিউব থাম্বনেইল ডাউনলোডার। লিংক পেস্ট করে max quality (1280×720) থাম্বনেইল নামান। ভিডিও ডাউনলোড আপাতত বন্ধ।', sub: 'ইউটিউব থাম্বনেইল max quality-তে ডাউনলোড করুন। ফ্রি। সব ডিভাইসে।', p1: 'NEEDONE Downloader দিয়ে ইউটিউব ভিডিওর থাম্বনেইল max quality (1280×720) পর্যন্ত সেভ করা যায়। ভিডিও ডাউনলোড আপাতত বন্ধ আছে, শীঘ্রই ফিরবে।' });
+    else Object.assign(t, { title: 'YouTube Thumbnail Downloader – Max Quality Free | NeedOne Tools', desc: 'Free YouTube thumbnail downloader. Paste a link and save the thumbnail in max quality (1280×720). Video download is temporarily unavailable.', sub: 'Download YouTube thumbnails in max quality. Free. All devices.', p1: 'NEEDONE Downloader saves YouTube thumbnails in up to max quality (1280×720). Video download is temporarily unavailable and will return soon.' });
+  }
   return t;
 }
 function seoBlock(t) {

@@ -182,15 +182,43 @@ module.exports = function mount(app) {
     } catch (e) { fail(res, e.name === 'AbortError' ? E('NETWORK') : e, req); } finally { clearTimeout(to); }
   }
 
-  // Public files: redirect the visitor's browser straight to Google's direct-download
-  // URL (confirm=t skips the large-file virus-scan page, filename comes from Google).
+  // Public files: resolve Google's large-file virus-scan interstitial HERE on the
+  // server (confirm=t alone still shows "Download anyway" in the browser), then
+  // redirect the browser straight to the final googleusercontent URL so the file
+  // starts immediately at full Google speed, Range/resume intact (IDM can grab it).
   // Proxying bytes through this small server broke large files (timeouts/bandwidth).
   // Signed-in (private) files still stream via the API below, honoring Range.
+  const resolved = new Map();   // id -> {url, t}; uuid tokens are short-lived
+  async function resolveFinal(id, rk) {
+    const c = resolved.get(id); if (c && Date.now() - c.t < 600000) return c.url;
+    // Start WITHOUT confirm: confirm=t alone still shows the interstitial in a
+    // signed-in browser, but the form's uuid token URL downloads immediately.
+    let url = `https://drive.usercontent.google.com/download?id=${id}&export=download${rk ? '&resourcekey=' + encodeURIComponent(rk) : ''}`, cookie = '';
+    for (let i = 0; i < 5; i++) {
+      const r = await fetch(url, { headers: Object.assign({ 'User-Agent': UA, Range: 'bytes=0-0' }, cookie && { Cookie: cookie }), redirect: 'manual', signal: AbortSignal.timeout(20000) });
+      const sc = (r.headers.getSetCookie ? r.headers.getSetCookie() : []).map(x => x.split(';')[0]).join('; ');
+      if (sc) cookie = sc;
+      const loc = r.headers.get('location');
+      if (r.status >= 300 && r.status < 400 && loc) { r.body && r.body.cancel(); url = new URL(loc, url).href; continue; }
+      if (r.ok && !(r.headers.get('content-type') || '').startsWith('text/html')) { r.body && r.body.cancel(); resolved.set(id, { url, t: Date.now() }); return url; }   // final file URL
+      if (r.ok) {
+        const html = await r.text();
+        const form = /<form[^>]*id="download-form"[^>]*action="([^"]+)"/.exec(html);
+        if (form) {
+          const qs = new URLSearchParams([...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/g)].map(m => [m[1], dec(m[2])]));
+          url = dec(form[1]).split('?')[0] + '?' + qs; continue;   // carries confirm + uuid token
+        }
+      } else r.body && r.body.cancel();
+      return null;   // private / not found / rate-limited from this server: caller falls back
+    }
+    return null;
+  }
   app.get('/api/drive/:id/file', async (req, res) => {
     const id = req.params.id; if (!/^[\w-]{10,}$/.test(id)) return fail(res, E('INVALID_LINK'), req);
     const rk = /^[\w-]+$/.test(req.query.rk || '') ? req.query.rk : '';
     if (!sessionOf(req)) {
-      return res.redirect(302, `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t${rk ? '&resourcekey=' + encodeURIComponent(rk) : ''}`);
+      const fin = await resolveFinal(id, rk).catch(() => null);
+      return res.redirect(302, fin || `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t${rk ? '&resourcekey=' + encodeURIComponent(rk) : ''}`);
     }
     const ac = new AbortController(); res.on('close', () => ac.abort());
     try {

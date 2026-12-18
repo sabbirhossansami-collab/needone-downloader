@@ -149,7 +149,7 @@ function home(){
     go.classList.add('busy');$('#home').hidden=true;$('#result').hidden=false;skeleton();scrollTo(0,0);lastResult=null;
     const P=(pre&&pre.v===v)?pre:{v,p:api('/api/info',{url:v}),pv:api('/api/preview?url='+encodeURIComponent(v)).catch(()=>null)};
     let done=false;P.p.then(()=>{done=true},()=>{done=true});
-    P.pv.then(pv=>{if(pv&&pv.title&&!done)renderInterim(pv,v)});   // title + thumbnail appear almost instantly; formats fill in when ready
+    P.pv.then(pv=>{if(pv&&pv.title&&!done&&!/youtube/i.test(pv.site||''))renderInterim(pv,v)});   // YouTube is thumbnail-only for now: no interim download buttons
     try{const j=await P.p;lastResult={j,v};finishResult(j,v)}
     catch(e){pre=null;interim=false;$('#result').hidden=true;$('#home').hidden=false;showErr(msg,e,v)}
     go.classList.remove('busy');
@@ -184,6 +184,7 @@ function skeleton(){
 // ---- result page ----
 function renderResult(j,v){
   if(j.kind==='file')return renderFile(j,v);
+  if(j.kind==='youtube-thumb')return renderYtThumb(j,v);
   const q=j.videos.find(x=>x.h<=1080)||j.videos[j.videos.length-1],site=(j.site||'').toUpperCase(),su=encodeURIComponent(location.origin);
   const sh=[['facebook','1877F2','https://www.facebook.com/sharer/sharer.php?u='+su],['x',XC(),'https://twitter.com/intent/tweet?url='+su],['whatsapp','25D366','https://wa.me/?text='+su],['telegram','26A5E4','https://t.me/share/url?url='+su]];
   $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
@@ -223,6 +224,24 @@ async function dlFile(btn,j,v){
     const a=document.createElement('a');a.href=j.shareId?'/api/frameio/'+j.shareId+'/'+j.id+'/file':'/api/drive/'+j.id+'/file'+(j.rk?'?rk='+encodeURIComponent(j.rk):'');a.download='';document.body.appendChild(a);a.click();a.remove();bt.textContent='✓'}
   catch(e){showErr(m,e,v)}
   btn.classList.remove('busy');setTimeout(()=>{bt.innerHTML=orig;delete btn.dataset.busy},3000);
+}
+function renderYtThumb(j,v){
+  const bn=lang==='bn';
+  $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
+  <div class="card vid"><div class="th"><img referrerpolicy="no-referrer" src="${esc(j.thumbUrl)}" alt=""></div>
+  <div><span class="badge">YOUTUBE</span><h2 class="ttl">${esc(j.title||'')}</h2><div class="share">${shareHtml()}</div></div></div>
+  <div class="card"><b>🖼 ${bn?'থাম্বনেইল ডাউনলোড':'Thumbnail download'}</b>
+  <p class="msg">${bn?'YouTube ভিডিও ডাউনলোড আপাতত বন্ধ আছে, শীঘ্রই ফিরবে ইনশাআল্লাহ। থাম্বনেইল এখনই নামাতে পারবেন।':'YouTube video download is temporarily unavailable and will return soon. Thumbnails still work.'}</p>
+  <div id="fmts">${j.thumbs.map(x=>`<div class="frow"><div><b>${esc(x.label)}</b><small>JPG</small></div><button class="dlb" data-thumb="${esc(x.url.split('/').pop().replace('.jpg',''))}"><span class="bt">${t('save')}</span></button></div>`).join('')}</div></div>
+  <div data-ad="result_mid"></div><div id="rmsg" class="msg" role="alert"></div>`;
+  bindBack();fillAds($('#result'));
+  $('#result').onclick=e=>{const b=e.target.closest('[data-thumb]');if(b)return thumbQ(v,b.dataset.thumb);
+    const s=e.target.closest('[data-u]');if(s)return window.open(s.dataset.u,'_blank','noopener');
+    if(e.target.closest('[data-copy]'))navigator.clipboard.writeText(location.origin).catch(()=>{})};
+}
+async function thumbQ(v,q){
+  const m=$('#rmsg');try{const r=await fetch('/api/thumb?url='+encodeURIComponent(v)+'&q='+q);if(!r.ok)throw new Error(await r.text());
+  const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='youtube-thumbnail.jpg';a.click()}catch(e){m.textContent=e.message}
 }
 const row=(a,b,q)=>`<div class="frow"><div><b>${a}</b><small>${b}</small></div><button class="dlb" data-q="${q}"><span class="bt">${t('save')}</span></button></div>`;
 async function thumb(v){

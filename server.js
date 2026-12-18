@@ -70,6 +70,17 @@ const baseArgs = url => {
 // Browser-direct fetch is impossible (YouTube sends no CORS headers), so this runs server-side;
 // Info-only fast path: googlevideo streams 403 past ~1MB without a PO token, so downloads stay on yt-dlp+POT.
 const ytId = url => { const m = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(url); return m && m[1]; };
+// YouTube video download is OFF for now (2026-12-18, Sabbir's decision: Render IP hard-blocked).
+// Thumbnail download stays on. Re-enable later with env YOUTUBE_VIDEO=on (proxy/earning) — code kept.
+const YT_VIDEO = process.env.YOUTUBE_VIDEO === 'on';
+async function ytThumbInfo(url) {
+  const id = ytId(url); if (!id) return null;
+  let title = '';
+  try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url), { signal: AbortSignal.timeout(4000), headers: { 'User-Agent': 'Mozilla/5.0' } }); if (r.ok) title = (await r.json()).title || ''; } catch {}
+  const v = n => `https://i.ytimg.com/vi/${id}/${n}.jpg`;
+  return { kind: 'youtube-thumb', site: 'YouTube', title, thumbnail: true, thumbUrl: v('hqdefault'),
+    thumbs: [['Max quality (1280×720)', 'maxresdefault'], ['HD (640×480)', 'sddefault'], ['High (480×360)', 'hqdefault'], ['Medium (320×180)', 'mqdefault']].map(([label, n]) => ({ label, url: v(n) })) };
+}
 const ytCache = new Map();
 async function ytPlayer(url) {
   const id = ytId(url); if (!id) return null;
@@ -260,6 +271,7 @@ app.post('/api/info', async (req, res) => {
   const site = siteOf(url); res.on('finish', () => stats.ev(res.statusCode < 400 ? 'info_ok' : 'info_fail', site));
   if (drive.isDrive(url)) return drive.info(req, res, url);
   if (frameio.isFrameio(url)) return frameio.info(req, res, url);
+  if (site === 'youtube' && !YT_VIDEO) { const t = await ytThumbInfo(url); if (t) return res.json(t); return res.status(422).json({ error: "Couldn't read this YouTube link." }); }
   if (site === 'youtube') {   // fast path first (~1s); speculative job still starts for Quick download
     const v = await ytPlayer(url);
     if (v) {
@@ -298,9 +310,18 @@ app.get('/api/preview', async (req, res) => {   // title + thumbnail in ~0.3s fo
   } catch { prevCache.set(url, { t: Date.now() - 540000, v: null }); res.status(404).json({}); }
 });
 
-app.get('/api/thumb', (req, res) => {
+app.get('/api/thumb', async (req, res) => {
   if (limited(req, res)) return;
   let url; try { url = validate(req.query.url); } catch (e) { return res.status(400).send(e.message); }
+  if (siteOf(url) === 'youtube') {   // direct from ytimg, no extraction/block risk; maxres -> hq fallback
+    const id = ytId(url); if (!id) return res.status(404).send('No thumbnail found');
+    const want = ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault'].includes(req.query.q) ? req.query.q : 'maxresdefault';
+    for (const n of [want, 'hqdefault']) {
+      try { const r = await fetch(`https://i.ytimg.com/vi/${id}/${n}.jpg`, { signal: AbortSignal.timeout(15000) });
+        if (r.ok && +r.headers.get('content-length') > 2000) { res.set({ 'Content-Type': 'image/jpeg', 'Content-Disposition': `attachment; filename="youtube-thumbnail-${n}.jpg"` }); return res.send(Buffer.from(await r.arrayBuffer())); } } catch {}
+    }
+    return res.status(502).send('Could not fetch the thumbnail');
+  }
   getInfo(url, async (err, v) => {
     if (err || !v.thumbnail) return res.status(404).send('No thumbnail found');
     try {
@@ -316,6 +337,7 @@ app.get('/api/thumb', (req, res) => {
 
 app.post('/api/download', (req, res) => {
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
+  if (siteOf(url) === 'youtube' && !YT_VIDEO) return res.status(403).json({ error: 'YouTube video download is temporarily unavailable. Thumbnail download still works.' });
   if (drive.isDrive(url)) return res.status(400).json({ error: 'Use the Drive download button.' });
   if (frameio.isFrameio(url)) return res.status(400).json({ error: 'Use the Frame.io download button.' });
   const q = String(req.body.quality || '1080'); if (!okQuality(q)) return res.status(400).json({ error: 'Bad quality' });
