@@ -254,6 +254,11 @@ app.get('/api/pot-status', async (req, res) => {   // is the PO-token server ali
   try { const r = await fetch('http://127.0.0.1:4416/ping', { signal: AbortSignal.timeout(3000) }); res.json({ pot: r.ok }); }
   catch { res.json({ pot: false }); }
 });
+app.get('/api/yt-debug', (req, res) => {   // temporary diagnostics, scrubbed
+  execFile(YT, baseArgs('https://www.youtube.com/watch?v=dQw4w9WgXcQ').concat(['-v', '--simulate', '--no-playlist', '-f', '18', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ']), { timeout: 60000, maxBuffer: 10e6 }, (err, out, se) => {
+    res.type('text/plain').send(pool.scrub(String(se + out).slice(-4000)));
+  });
+});
 app.post('/api/info', async (req, res) => {
   if (limited(req, res)) return;
   let url; try { url = validate(req.body.url); } catch (e) { return res.status(400).json({ error: e.message }); }
