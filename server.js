@@ -132,9 +132,14 @@ function shape(j) {
   const f = j.formats || [], sz = x => x.filesize || x.filesize_approx || 0;
   const bestA = f.filter(x => x.vcodec === 'none' && x.acodec && x.acodec !== 'none').sort((a, b) => (b.abr || 0) - (a.abr || 0))[0];
   const aSize = bestA ? sz(bestA) : 0, byH = {};
-  f.filter(x => x.vcodec && x.vcodec !== 'none' && x.height).forEach(x => {
-    const s = sz(x) + (x.acodec === 'none' ? aSize : 0);
-    if (!byH[x.height] || s >= byH[x.height].size) byH[x.height] = { h: x.height, size: s };
+  // Some extractors (Facebook, Internet Archive) omit height/vcodec: fall back to width,
+  // the resolution string, or a plain video-file extension so qualities still list.
+  const heightOf = x => x.height || (x.width ? Math.round(x.width * 9 / 16) : 0) ||
+    (+((/(\d{3,4})p/.exec(x.format_note || x.format || '') || [])[1]) || 0) ||
+    (+((/x(\d{3,4})/.exec(x.resolution || '') || [])[1]) || 0);
+  f.filter(x => (x.vcodec && x.vcodec !== 'none') || /^(mp4|webm|mov|mkv|m4v)$/i.test(x.ext || '')).forEach(x => {
+    const h = heightOf(x) || 720, s = sz(x) + (x.acodec === 'none' ? aSize : 0);
+    if (!byH[h] || s >= byH[h].size) byH[h] = { h, size: s };
   });
   return { title: j.title, duration: j.duration, uploader: j.uploader || j.channel || '', site: j.extractor_key,
     videos: Object.values(byH).sort((a, b) => b.h - a.h).slice(0, 8), audio: { size: aSize } };

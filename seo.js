@@ -166,6 +166,67 @@ facebook: {
  ['Can I save Facebook video audio as MP3?','Yes. Choose MP3 or M4A to save only the sound.'],
  ['Why is there no HD option?','The video was probably posted below 720p, so Facebook has no HD file for it. You still get the best quality available.']]
 },
+x: {
+ title:'Twitter Video Downloader — Download X Videos & GIFs Free | NeedOne Tools',
+ desc:'Free Twitter (X) video downloader. Paste a post link and save the video or GIF as MP4 in HD, or extract MP3 audio. No sign-up, no app. Works on iPhone, Android and PC.',
+ h1:'Twitter Video Downloader', sub:'Download X (Twitter) videos and GIFs in HD. Free. All devices.',
+ extra:`<h2>Download videos and GIFs from X (Twitter)</h2><p>X lets you bookmark a post, but not save its video as a file. Paste the post link here and get the MP4 in the best quality X serves, with sound. GIFs on X are really short videos, so they save as MP4 too, which plays everywhere and edits cleanly.</p>
+<h2>How to copy an X post link</h2><ol><li>Open the post and tap <b>Share</b>.</li><li>Tap <b>Copy link</b>. On a computer, copy the address from your browser bar.</li><li>Paste the link in the box above and press <b>Download</b>.</li><li>Choose HD or MP3 and save the file.</li></ol>
+<h2>Public posts only</h2><p>Only public posts can be downloaded. Protected accounts and deleted posts cannot, and this tool never asks for your X password. Only download content you own or have permission to use.</p>`,
+ q:[['Is the Twitter video downloader free?','Yes. Free, no sign-up and no app to install.'],
+ ['Can I download X GIFs?','Yes. X GIFs save as MP4 files, which play on every device.'],
+ ['Can I download from protected accounts?','No. Only public posts can be downloaded.'],
+ ['Does it work on iPhone and Android?','Yes. Safari on iPhone and Chrome on Android both work.'],
+ ['Can I save only the audio?','Yes. Choose MP3 or M4A to save just the sound.']]
+},
+reddit: {
+ title:'Reddit Video Downloader — Download Reddit Videos With Sound | NeedOne Tools',
+ desc:'Free Reddit video downloader. Paste a Reddit post link and save the video with sound as one MP4 file in HD. No sign-up, no app.',
+ h1:'Reddit Video Downloader', sub:'Download Reddit videos with sound in HD. Free. All devices.',
+ extra:`<h2>Download Reddit videos with sound</h2><p>Reddit stores a video and its sound as two separate files, which is why saved Reddit videos often come out silent. This downloader fetches both and joins them into one MP4 with sound, in the best quality the post offers.</p>
+<h2>How to copy a Reddit link</h2><ol><li>Open the post and tap <b>Share</b>.</li><li>Tap <b>Copy link</b>. Short redd.it links work too.</li><li>Paste the link in the box above and press <b>Download</b>.</li><li>Choose the quality and save the file.</li></ol>
+<h2>Good to know</h2><p>Videos hosted on Reddit (v.redd.it) download with sound. Posts that link out to another site download from that site when supported. Private and quarantined communities cannot be downloaded.</p>`,
+ q:[['Is the Reddit downloader free?','Yes. Free, no sign-up and no app.'],
+ ['Will the downloaded video have sound?','Yes. Video and audio are joined into one MP4 file.'],
+ ['Do redd.it short links work?','Yes. Paste the short link and the downloader follows it.'],
+ ['Does it work on phone?','Yes, in any mobile browser on Android and iPhone.']]
+},
+pinterest: {
+ title:'Pinterest Video Downloader — Download Pin Videos Free | NeedOne Tools',
+ desc:'Free Pinterest video downloader. Paste a pin link and save the video as MP4 in HD, or extract MP3 audio. No sign-up, no app.',
+ h1:'Pinterest Video Downloader', sub:'Download Pinterest pin videos in HD. Free. All devices.',
+ extra:`<h2>Download videos from Pinterest pins</h2><p>Pinterest is full of recipe clips, DIY ideas and design references, but saving a pin keeps it inside Pinterest. Paste the pin link here and get the actual MP4 file in the best quality available, ready to watch offline or use as an editing reference.</p>
+<h2>How to copy a Pinterest link</h2><ol><li>Open the pin and tap <b>Share</b>.</li><li>Tap <b>Copy link</b>. Short pin.it links work too.</li><li>Paste the link in the box above and press <b>Download</b>.</li><li>Choose the quality and save the file.</li></ol>
+<h2>Good to know</h2><p>Video pins and Idea Pins with video download as MP4. Image-only pins have no video to save. Only download content you own or have permission to use, and credit creators when you reuse their work.</p>`,
+ q:[['Is the Pinterest downloader free?','Yes. Free, no sign-up and no app.'],
+ ['Do pin.it short links work?','Yes. Paste the short link and the downloader follows it.'],
+ ['Can I download Idea Pins?','Yes, when the Idea Pin contains video it saves as MP4.'],
+ ['Does it work on phone?','Yes, in any mobile browser on Android and iPhone.']]
+},
+vimeo: {
+ title:'Vimeo Video Downloader — Download Vimeo Videos in HD Free | NeedOne Tools',
+ desc:'Free Vimeo video downloader. Paste a public Vimeo link and save the video as MP4 in HD, or extract MP3 audio. No sign-up, no app.',
+ h1:'Vimeo Video Downloader', sub:'Download public Vimeo videos in HD. Free. All devices.',
+ extra:`<h2>Download public Vimeo videos</h2><p>Many creators disable the download button on Vimeo even for public videos. Paste the video link here and save the MP4 in the best quality Vimeo serves for it, or take only the audio as MP3.</p>
+<h2>How to copy a Vimeo link</h2><ol><li>Open the video page on Vimeo.</li><li>Copy the address from your browser bar, or use <b>Share</b> then <b>Copy link</b>.</li><li>Paste the link in the box above and press <b>Download</b>.</li><li>Choose the quality and save the file.</li></ol>
+<h2>Good to know</h2><p>Public videos work with just the link. Password-protected and private videos cannot be downloaded. Only download content you own or have permission to use.</p>`,
+ q:[['Is the Vimeo downloader free?','Yes. Free, no sign-up and no app.'],
+ ['Can I download password-protected Vimeo videos?','No. Only public videos can be downloaded.'],
+ ['Can I save only the audio?','Yes. Choose MP3 or M4A.'],
+ ['Does it work on phone?','Yes, in any mobile browser on Android and iPhone.']]
+},
+soundcloud: {
+ title:'SoundCloud Downloader — Download Tracks as MP3 Free | NeedOne Tools',
+ desc:'Free SoundCloud downloader. Paste a track link and save it as MP3 or M4A. No sign-up, no app. Works on iPhone, Android and PC.',
+ h1:'SoundCloud Downloader', sub:'Download SoundCloud tracks as MP3 and M4A. Free. All devices.',
+ extra:`<h2>Download SoundCloud tracks as MP3</h2><p>SoundCloud only offers a download button when the artist enables it. Paste a public track link here and save the audio as MP3 or M4A for offline listening, DJ sets, or editing references.</p>
+<h2>How to copy a SoundCloud link</h2><ol><li>Open the track and tap <b>Share</b>.</li><li>Tap <b>Copy link</b>.</li><li>Paste the link in the box above and press <b>Download</b>.</li><li>Choose MP3 or M4A and save the file.</li></ol>
+<h2>Good to know</h2><p>Public tracks download at the quality SoundCloud streams them. Private tracks and Go+ subscription-only tracks cannot be downloaded. Support artists by following and buying their music when you can.</p>`,
+ q:[['Is the SoundCloud downloader free?','Yes. Free, no sign-up and no app.'],
+ ['MP3 or M4A, which should I choose?','MP3 plays everywhere. M4A can sound slightly better at the same size.'],
+ ['Can I download private tracks?','No. Only public tracks can be downloaded.'],
+ ['Does it work on phone?','Yes, in any mobile browser on Android and iPhone.']]
+},
 archive: {
  title:'Internet Archive Downloader — Download Videos, Audio & Files | NeedOne Tools',
  desc:'Free Internet Archive downloader. Paste an archive.org item link and download its videos, audio and files fast. No sign-up. Works on phone and PC.',
