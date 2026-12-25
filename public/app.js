@@ -63,6 +63,78 @@ window.ficon=i=>{i.outerHTML='<div class="fileico">📄</div>'};
 const validUrl=v=>/^https?:\/\/\S+\.\S+/.test(v);
 let SITES=[],curSite=window.__SITE||null,interim=false,lastResult=null,pre=null;
 
+// ---- browser extension fallback ----
+// When the server IP is blocked (Instagram/YouTube), the NEEDONE Downloader
+// extension extracts through the visitor's own browser; downloads still
+// happen on this website. After Chrome Web Store publishing, update these
+// two constants with the store-assigned ID and listing URL.
+const EXTENSION_ID='oclfgnkcbmoelejefbnmnmfkobinlfib';
+const EXTENSION_STORE_URL='https://chromewebstore.google.com/detail/needone-downloader/oclfgnkcbmoelejefbnmnmfkobinlfib';
+let extReady=false;
+const extMsg=(m,ms=15000)=>new Promise(res=>{
+  try{
+    if(!window.chrome||!chrome.runtime||!chrome.runtime.sendMessage)return res(null);
+    let done=false;const to=setTimeout(()=>{if(!done){done=true;res(null)}},ms);
+    chrome.runtime.sendMessage(EXTENSION_ID,m,r=>{if(done)return;done=true;clearTimeout(to);void chrome.runtime.lastError;res(r||null)});
+  }catch{res(null)}
+});
+const pingExt=async()=>{const r=await extMsg({type:'ping'},2500);extReady=!!(r&&r.ok);return extReady};
+const isBlocked=e=>/blocked/i.test((e&&e.message)||'');
+function extPanel(v){
+  const bn=lang==='bn';let p=$('#extpanel');
+  if(!p){p=document.createElement('div');p.id='extpanel';$('#msg').after(p)}
+  p.innerHTML=`<div class="extbox"><b>🧩 ${bn?'একবার extension যোগ করলেই ডাউনলোড চলবে':'Add the free extension once, then download here'}</b>
+  <p>${bn?'এই প্ল্যাটফর্ম আমাদের সার্ভারকে ব্লক করেছে। ছোট্ট NEEDONE Downloader extension-টা একবার যোগ করলে ডাউনলোড এই ওয়েবসাইট থেকেই হবে — আপনার নিজের ব্রাউজার দিয়ে।':'This platform blocked our server. Add the small NEEDONE Downloader extension once and downloads will work right here on this website, through your own browser.'}</p>
+  <div class="extbtns"><a class="extadd" href="${EXTENSION_STORE_URL}" target="_blank" rel="noopener">${bn?'Extension যোগ করুন (2 click)':'Add extension (2 clicks)'}</a>
+  <button class="extretry" id="extRetry">${bn?'যোগ করেছি — আবার চেষ্টা করুন':'I added it — try again'}</button></div></div>`;
+  $('#extRetry').onclick=async()=>{
+    const b=$('#extRetry');b.disabled=true;b.textContent=bn?'খুঁজছি…':'Checking…';
+    if(await pingExt()){p.innerHTML='';extExtract(v)}
+    else{b.disabled=false;b.textContent=bn?'এখনো পাওয়া যাচ্ছে না — যোগ করে আবার চাপুন':'Not found yet — add it, then press again'}
+  };
+}
+async function extExtract(v){
+  $('#home').hidden=true;$('#result').hidden=false;skeleton();scrollTo(0,0);
+  const r=await extMsg({type:'extract',url:v},30000);
+  if(r&&r.ok&&r.formats&&r.formats.length){renderExtResult(r,v);return}
+  $('#result').hidden=true;$('#home').hidden=false;
+  $('#msg').textContent=(r&&r.error)||(lang==='bn'?'Extension দিয়ে এই ভিডিওটা আনা গেল না। আবার চেষ্টা করুন।':'The extension could not fetch this video. Please try again.');
+}
+function renderExtResult(r,v){
+  const bn=lang==='bn';
+  $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
+  <div class="card vid"><div class="th"><img referrerpolicy="no-referrer" src="${esc(r.thumbnail||'')}" alt=""></div>
+  <div><span class="badge">EXTENSION</span><h2 class="ttl">${esc(r.title||'')}</h2><div class="share">${shareHtml()}</div></div></div>
+  <div class="card"><b>⚡ ${t('quick')}</b><div id="fmts">${r.formats.map((f,i)=>`<div class="frow"><div><b>${esc(f.label)}</b><small>${esc((f.ext||'mp4').toUpperCase())}</small></div><button class="dlb" data-ext="${i}"><span class="bt">${t('save')}</span></button></div>`).join('')}</div>
+  <p class="msg" style="color:var(--mute)">${bn?'ডাউনলোড আপনার ব্রাউজার দিয়ে হচ্ছে, এই ওয়েবসাইট থেকেই।':'Downloading through your browser, right here on this website.'}</p></div>
+  <div data-ad="result_mid"></div><div id="rmsg" class="msg" role="alert"></div>`;
+  bindBack();fillAds($('#result'));
+  $('#result').onclick=async e=>{
+    const b=e.target.closest('[data-ext]');
+    if(b){const f=r.formats[Number(b.dataset.ext)],bt=b.querySelector('.bt'),orig=bt.innerHTML;bt.textContent='…';
+      const d=await extMsg({type:'download',url:f.url,filename:r.title||'needone-download',ext:f.ext||'mp4'},15000);
+      if(d&&d.ok)bt.textContent='✓';else{window.open(f.url,'_blank','noopener');bt.innerHTML=orig}
+      setTimeout(()=>{bt.innerHTML=orig},3000);return}
+    const s=e.target.closest('[data-u]');if(s)return window.open(s.dataset.u,'_blank','noopener');
+    if(e.target.closest('[data-copy]'))navigator.clipboard.writeText(location.origin).catch(()=>{});
+  };
+}
+function ytExtBox(v){
+  const el=$('#ytext');if(!el)return;const bn=lang==='bn';
+  if(extReady){
+    el.innerHTML=`<div class="card"><b>🧩 ${bn?'Extension দিয়ে ভিডিও ডাউনলোড':'Download the video with the extension'}</b>
+    <p class="msg" style="color:var(--mute)">${bn?'আপনার নিজের ব্রাউজার দিয়ে সরাসরি ভিডিও নামানোর চেষ্টা হবে।':'Tries to fetch the video through your own browser.'}</p>
+    <button class="extadd" id="ytExtGo">${t('qv')}</button></div>`;
+    $('#ytExtGo').onclick=()=>extExtract(v);
+  }else{
+    el.innerHTML=`<div class="card"><b>🧩 ${bn?'ভিডিও ডাউনলোড করতে extension যোগ করুন':'Add the extension to download the video'}</b>
+    <p class="msg" style="color:var(--mute)">${bn?'একবার যোগ করলেই এই ওয়েবসাইট থেকে ভিডিও ডাউনলোডের চেষ্টা করা যাবে।':'Add it once and video download will be tried right here on this website.'}</p>
+    <div class="extbtns"><a class="extadd" href="${EXTENSION_STORE_URL}" target="_blank" rel="noopener">${bn?'Extension যোগ করুন (2 click)':'Add extension (2 clicks)'}</a>
+    <button class="extretry" id="ytExtRetry">${bn?'যোগ করেছি — আবার চেষ্টা করুন':'I added it — try again'}</button></div></div>`;
+    $('#ytExtRetry').onclick=async()=>{if(await pingExt())extExtract(v);else ytExtBox(v)};
+  }
+}
+
 // ---- ads (configure in ads-config.js) ----
 const A=window.ADS||{};let adLoaded=false;
 function adHtml(n){
@@ -132,12 +204,13 @@ const renderSites=()=>{const el=$('#sites');if(el)el.innerHTML=SITES.map(s=>`<a 
 function themeChanged(){renderSites();setSite(curSite);if(lastResult&&!interim)renderResult(lastResult.j,lastResult.v)}
 function home(){
   const url=$('#url'),msg=$('#msg'),go=$('#go');let timer;
+  pingExt();
   fetch('/api/sites').then(r=>r.json()).then(j=>{SITES=j.sites;
     renderSites();route()}).catch(()=>{});
   window.addEventListener('hashchange',()=>{route();scrollTo({top:0,behavior:'smooth'});url.focus()});
   // start reading the link while the person is still on the home page, so the next page opens instantly
   const prefetch=()=>{const v=url.value.trim();if(!validUrl(v)||(pre&&pre.v===v))return;pre={v,p:api('/api/info',{url:v}),pv:api('/api/preview?url='+encodeURIComponent(v)).catch(()=>null)};pre.p.catch(()=>{})};
-  url.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(prefetch,300)});
+  url.addEventListener('input',()=>{const p=$('#extpanel');if(p)p.innerHTML='';clearTimeout(timer);timer=setTimeout(prefetch,300)});
   $('#pasteBtn').onclick=async()=>{try{url.value=(await navigator.clipboard.readText()).trim();url.focus();prefetch()}catch{msg.textContent='Allow clipboard access, or press Ctrl+V.'}};
   url.addEventListener('keydown',e=>{if(e.key==='Enter')start()});
   go.onclick=start;
@@ -151,7 +224,11 @@ function home(){
     let done=false;P.p.then(()=>{done=true},()=>{done=true});
     P.pv.then(pv=>{if(pv&&pv.title&&!done&&!/youtube/i.test(pv.site||''))renderInterim(pv,v)});   // YouTube is thumbnail-only for now: no interim download buttons
     try{const j=await P.p;lastResult={j,v};finishResult(j,v)}
-    catch(e){pre=null;interim=false;$('#result').hidden=true;$('#home').hidden=false;showErr(msg,e,v)}
+    catch(e){pre=null;interim=false;$('#result').hidden=true;$('#home').hidden=false;
+      if(isBlocked(e)){
+        if(extReady||await pingExt()){msg.textContent='';extExtract(v)}
+        else{showErr(msg,e,v);extPanel(v)}
+      }else showErr(msg,e,v)}
     go.classList.remove('busy');
   }
 }
@@ -233,8 +310,9 @@ function renderYtThumb(j,v){
   <div class="card"><b>🖼 ${bn?'থাম্বনেইল ডাউনলোড':'Thumbnail download'}</b>
   <p class="msg">${bn?'YouTube ভিডিও ডাউনলোড আপাতত বন্ধ আছে, শীঘ্রই ফিরবে ইনশাআল্লাহ। থাম্বনেইল এখনই নামাতে পারবেন।':'YouTube video download is temporarily unavailable and will return soon. Thumbnails still work.'}</p>
   <div id="fmts">${j.thumbs.map(x=>`<div class="frow"><div><b>${esc(x.label)}</b><small>JPG</small></div><button class="dlb" data-thumb="${esc(x.url.split('/').pop().replace('.jpg',''))}"><span class="bt">${t('save')}</span></button></div>`).join('')}</div></div>
+  <div id="ytext"></div>
   <div data-ad="result_mid"></div><div id="rmsg" class="msg" role="alert"></div>`;
-  bindBack();fillAds($('#result'));
+  bindBack();fillAds($('#result'));ytExtBox(v);pingExt().then(()=>ytExtBox(v));
   $('#result').onclick=e=>{const b=e.target.closest('[data-thumb]');if(b)return thumbQ(v,b.dataset.thumb);
     const s=e.target.closest('[data-u]');if(s)return window.open(s.dataset.u,'_blank','noopener');
     if(e.target.closest('[data-copy]'))navigator.clipboard.writeText(location.origin).catch(()=>{})};
