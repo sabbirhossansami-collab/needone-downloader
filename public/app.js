@@ -93,12 +93,21 @@ function extPanel(v){
     else{b.disabled=false;b.textContent=bn?'এখনো পাওয়া যাচ্ছে না — যোগ করে আবার চাপুন':'Not found yet — add it, then press again'}
   };
 }
-async function extExtract(v){
+const ytIdOf=v=>(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(v||'')||[])[1]||'';
+async function extExtract(v,pv){
   $('#home').hidden=true;$('#result').hidden=false;skeleton();scrollTo(0,0);
   const r=await extMsg({type:'extract',url:v},30000);
   if(r&&r.ok&&r.formats&&r.formats.length){renderExtResult(r,v);return}
+  const err=(r&&r.error)||(lang==='bn'?'Extension দিয়ে এই ভিডিওটা আনা গেল না। আবার চেষ্টা করুন।':'The extension could not fetch this video. Please try again.');
+  const yid=ytIdOf(v);
+  if(yid){
+    const img=n=>`https://i.ytimg.com/vi/${yid}/${n}.jpg`;
+    renderYtThumb({kind:'youtube-thumb',site:'YouTube',title:(pv&&pv.title)||'',thumbUrl:img('hqdefault'),
+      thumbs:[['Max quality (1280×720)','maxresdefault'],['HD (640×480)','sddefault'],['High (480×360)','hqdefault'],['Medium (320×180)','mqdefault']].map(([label,n])=>({label,url:img(n)}))},v,err);
+    return;
+  }
   $('#result').hidden=true;$('#home').hidden=false;
-  $('#msg').textContent=(r&&r.error)||(lang==='bn'?'Extension দিয়ে এই ভিডিওটা আনা গেল না। আবার চেষ্টা করুন।':'The extension could not fetch this video. Please try again.');
+  $('#msg').textContent=err;
 }
 function renderExtResult(r,v){
   const bn=lang==='bn';
@@ -223,12 +232,12 @@ function home(){
     if(!validUrl(v)){msg.textContent=v?'Paste a valid link':'';url.focus();return}
     go.classList.add('busy');$('#home').hidden=true;$('#result').hidden=false;skeleton();scrollTo(0,0);lastResult=null;
     const P=(pre&&pre.v===v)?pre:{v,p:api('/api/info',{url:v}),pv:api('/api/preview?url='+encodeURIComponent(v)).catch(()=>null)};
-    let done=false;P.p.then(()=>{done=true},()=>{done=true});
-    P.pv.then(pv=>{if(pv&&pv.title&&!done&&!/youtube/i.test(pv.site||''))renderInterim(pv,v)});   // YouTube is thumbnail-only for now: no interim download buttons
+    let done=false,pvData=null;P.p.then(()=>{done=true},()=>{done=true});
+    P.pv.then(pv=>{if(pv){pvData=pv;if(pv.title&&!done&&!/youtube/i.test(pv.site||''))renderInterim(pv,v)}});   // YouTube is thumbnail-only for now: no interim download buttons
     try{const j=await P.p;lastResult={j,v};finishResult(j,v)}
     catch(e){pre=null;interim=false;$('#result').hidden=true;$('#home').hidden=false;
       if(isBlocked(e)){
-        if(extReady||await pingExt()){msg.textContent='';extExtract(v)}
+        if(extReady||await pingExt()){msg.textContent='';extExtract(v,pvData)}
         else{showErr(msg,e,v);extPanel(v)}
       }else showErr(msg,e,v)}
     go.classList.remove('busy');
@@ -305,17 +314,18 @@ async function dlFile(btn,j,v,assetId){
   catch(e){showErr(m,e,v)}
   btn.classList.remove('busy');setTimeout(()=>{bt.innerHTML=orig;delete btn.dataset.busy},3000);
 }
-function renderYtThumb(j,v){
+function renderYtThumb(j,v,errMsg){
   const bn=lang==='bn';
+  const note=errMsg?esc(errMsg):(bn?'YouTube ভিডিও ডাউনলোড আপাতত বন্ধ আছে, শীঘ্রই ফিরবে ইনশাআল্লাহ। থাম্বনেইল এখনই নামাতে পারবেন।':'YouTube video download is temporarily unavailable and will return soon. Thumbnails still work.');
   $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
   <div class="card vid"><div class="th"><img referrerpolicy="no-referrer" src="${esc(j.thumbUrl)}" alt=""></div>
   <div><span class="badge">YOUTUBE</span><h2 class="ttl">${esc(j.title||'')}</h2><div class="share">${shareHtml()}</div></div></div>
   <div class="card"><b>🖼 ${bn?'থাম্বনেইল ডাউনলোড':'Thumbnail download'}</b>
-  <p class="msg">${bn?'YouTube ভিডিও ডাউনলোড আপাতত বন্ধ আছে, শীঘ্রই ফিরবে ইনশাআল্লাহ। থাম্বনেইল এখনই নামাতে পারবেন।':'YouTube video download is temporarily unavailable and will return soon. Thumbnails still work.'}</p>
+  <p class="msg">${note}</p>
   <div id="fmts">${j.thumbs.map(x=>`<div class="frow"><div><b>${esc(x.label)}</b><small>JPG</small></div><button class="dlb" data-thumb="${esc(x.url.split('/').pop().replace('.jpg',''))}"><span class="bt">${t('save')}</span></button></div>`).join('')}</div></div>
-  <div id="ytext"></div>
+  ${errMsg?'':'<div id="ytext"></div>'}
   <div data-ad="result_mid"></div><div id="rmsg" class="msg" role="alert"></div>`;
-  bindBack();fillAds($('#result'));ytExtBox(v);pingExt().then(()=>ytExtBox(v));
+  bindBack();fillAds($('#result'));if(!errMsg){ytExtBox(v);pingExt().then(()=>ytExtBox(v));}
   $('#result').onclick=e=>{const b=e.target.closest('[data-thumb]');if(b)return thumbQ(v,b.dataset.thumb);
     const s=e.target.closest('[data-u]');if(s)return window.open(s.dataset.u,'_blank','noopener');
     if(e.target.closest('[data-copy]'))navigator.clipboard.writeText(location.origin).catch(()=>{})};
