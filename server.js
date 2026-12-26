@@ -91,9 +91,9 @@ const ytUrl = url => {
 // Browser-direct fetch is impossible (YouTube sends no CORS headers), so this runs server-side;
 // Info-only fast path: googlevideo streams 403 past ~1MB without a PO token, so downloads stay on yt-dlp+POT.
 const ytId = url => { const m = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(url); return m && m[1]; };
-// YouTube video download is OFF for now (2026-12-18, Sabbir's decision: Render IP hard-blocked).
-// Thumbnail download stays on. Re-enable later with env YOUTUBE_VIDEO=on (proxy/earning) — code kept.
-const YT_VIDEO = process.env.YOUTUBE_VIDEO === 'on';
+// YouTube video download ON (2026-12-26, Sabbir's decision). YouTube may still block Render's
+// datacenter IP intermittently; the website extension fallback covers failures. Kill-switch: env YOUTUBE_VIDEO=off.
+const YT_VIDEO = process.env.YOUTUBE_VIDEO !== 'off';
 async function ytThumbInfo(url) {
   const id = ytId(url); if (!id) return null;
   let title = '';
@@ -285,7 +285,7 @@ const sendInfo = (res, v) => res.json(Object.assign({ thumbnail: !!v.thumbnail }
 
 app.get('/api/cookies-status', (req, res) => { if (!limited(req, res)) res.json(pool.cookieStatus()); });   // counts only
 app.get('/api/proxy-status', (req, res) => { if (!limited(req, res)) res.json(pool.proxyStatus()); });    // counts only
-app.get('/api/sites', (_, res) => res.json({ sites: SITES.map(x => Object.assign({ slug: seo.PAGES[x.id].slug }, x)) }));
+app.get('/api/sites', (_, res) => res.json({ youtubeVideo: YT_VIDEO, sites: SITES.map(x => Object.assign({ slug: seo.PAGES[x.id].slug }, x)) }));
 
 app.get('/api/pot-status', async (req, res) => {   // is the PO-token server alive? (no secrets)
   try { const r = await fetch('http://127.0.0.1:4416/ping', { signal: AbortSignal.timeout(3000) }); res.json({ pot: r.ok }); }
