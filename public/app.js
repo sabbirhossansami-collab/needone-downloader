@@ -79,7 +79,7 @@ const extMsg=(m,ms=15000)=>new Promise(res=>{
   }catch{res(null)}
 });
 const pingExt=async()=>{const r=await extMsg({type:'ping'},2500);extReady=!!(r&&r.ok);return extReady};
-const isBlocked=e=>/blocked/i.test((e&&e.message)||'');
+const isBlocked=e=>/blocked|private or needs a login|couldn't read this link/i.test((e&&e.message)||'');
 function extPanel(v){
   const bn=lang==='bn';let p=$('#extpanel');
   if(!p){p=document.createElement('div');p.id='extpanel';$('#msg').after(p)}
