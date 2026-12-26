@@ -63,7 +63,28 @@ const baseArgs = url => {
   const a = ['--no-warnings'];
   if (process.env.YTDLP_JS !== 'off') a.push('--js-runtimes', process.env.YTDLP_JS || 'node');
   if (url && siteOf(url) === 'youtube') a.push('--extractor-args', 'youtube:player_client=default,android_vr,tv');
+  // Reddit/Vimeo/Dailymotion fingerprint non-browser TLS clients and refuse
+  // them (login wall / 403 on the manifest). yt-dlp[default] ships curl_cffi,
+  // so present a Chrome fingerprint for these three.
+  if (url && ['reddit', 'vimeo', 'dailymotion'].includes(siteOf(url))) a.push('--impersonate', 'chrome');
   return a;
+};
+// Vimeo's web client now demands a logged-in session even for public videos
+// (yt-dlp upstream issue, no fix yet). The embed player URL is still served
+// anonymously for embeddable videos, so hand yt-dlp that form instead.
+// Unlisted hash: vimeo.com/<id>/<hash> -> player.vimeo.com/video/<id>?h=<hash>
+const ytUrl = url => {
+  try {
+    const u = new URL(url);
+    if (/(^|\.)vimeo\.com$/.test(u.hostname) && u.hostname !== 'player.vimeo.com') {
+      const m = /^\/(\d+)(?:\/([A-Za-z0-9]+))?\/?$/.exec(u.pathname);
+      if (m) {
+        const h = m[2] || u.searchParams.get('h');
+        return `https://player.vimeo.com/video/${m[1]}${h ? '?h=' + encodeURIComponent(h) : ''}`;
+      }
+    }
+  } catch {}
+  return url;
 };
 
 // ---- YouTube fast path: public Innertube endpoint (ANDROID_VR client, no account) ----
@@ -115,7 +136,7 @@ function ytShape(v) {
 const infoCache = new Map();
 function runInfo(url, cb, i = 0, pl = pool.plan(url), t0 = Date.now()) {
   const a = pl[i]; let cc = null; if (a.ck != null) cc = pool.cookieCopy(a.ck);
-  const args = baseArgs(url).concat(a.px ? ['--proxy', a.px] : [], cc ? ['--cookies', cc.file] : [], ['-J', '--no-playlist', '--skip-download', '--socket-timeout', '10', '--extractor-retries', '1', url]);
+  const args = baseArgs(url).concat(a.px ? ['--proxy', a.px] : [], cc ? ['--cookies', cc.file] : [], ['-J', '--no-playlist', '--skip-download', '--socket-timeout', '10', '--extractor-retries', '1', ytUrl(url)]);
   execFile(YT, args, { timeout: 30000, maxBuffer: 80e6 }, (err, out, se) => {
     if (cc) cc.done();
     if (err) {
@@ -174,7 +195,7 @@ function buildArgs(url, q, outTpl, a, cookieFile) {
     args.push('-f', `bv*[vcodec^=avc1]${h}+ba[ext=m4a]/b[ext=mp4]${h}/bv*${h}+ba/b${h}/best`, '--merge-output-format', 'mp4');
   }
   if (hasAria) args.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x16 -s16 -k1M --max-connection-per-server=16 --min-split-size=1M --file-allocation=none --console-log-level=warn --summary-interval=1');
-  args.push('--print', 'after_move:NEEDONE_FILE:%(filepath)s', url);
+  args.push('--print', 'after_move:NEEDONE_FILE:%(filepath)s', ytUrl(url));
   return args;
 }
 const okQuality = q => q === 'best' || q === 'mp3' || q === 'm4a' || (/^\d{3,4}$/.test(q) && +q >= 100 && +q <= 4400);
@@ -393,7 +414,7 @@ setInterval(() => {
   diskTotal = total;
 }, 10000);
 // keep yt-dlp fresh (pip install): sites change often
-const upd = () => { if (!process.env.YTDLP_PATH) execFile('pip3', ['install', '-U', '--break-system-packages', 'yt-dlp[default]'], { timeout: 180000 }, () => {}); };
+const upd = () => { if (!process.env.YTDLP_PATH) execFile('pip3', ['install', '-U', '--break-system-packages', 'yt-dlp[default,curl-cffi]'], { timeout: 180000 }, () => {}); };
 upd(); setInterval(upd, 12 * 3600e3);
 execFile(YT, ['--version'], () => {});   // warm up
 
