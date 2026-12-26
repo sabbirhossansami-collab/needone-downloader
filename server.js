@@ -183,9 +183,10 @@ function getInfo(url, cb) {
 const SPEC = process.env.SPECULATIVE !== 'off';
 let hasAria = false;
 execFile('aria2c', ['--version'], err => { hasAria = !err && process.env.USE_ARIA2 !== 'off'; });
-function buildArgs(url, q, outTpl, a, cookieFile) {
+function buildArgs(url, q, outTpl, a, cookieFile, opts) {
   const args = baseArgs(url).concat(['--newline', '--progress', '--print-json', '--no-simulate', '--no-playlist', '--retries', '3', '--fragment-retries', '3', '-N', '16', '--no-mtime', '--restrict-filenames', '-o', outTpl,
     '--progress-template', 'download:NEEDONE_P:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s']);
+  if (opts && opts.referer) args.push('--referer', opts.referer);
   if (a.px) args.push('--proxy', a.px);
   if (cookieFile) args.push('--cookies', cookieFile);
   args.push('--max-filesize', Math.round(MAX_JOB_BYTES / 1e6) + 'M');
@@ -194,7 +195,7 @@ function buildArgs(url, q, outTpl, a, cookieFile) {
     const h = q === 'best' ? '' : `[height<=${q}]`;
     args.push('-f', `bv*[vcodec^=avc1]${h}+ba[ext=m4a]/b[ext=mp4]${h}/bv*${h}+ba/b${h}/best`, '--merge-output-format', 'mp4');
   }
-  if (hasAria) args.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x16 -s16 -k1M --max-connection-per-server=16 --min-split-size=1M --file-allocation=none --console-log-level=warn --summary-interval=1');
+  if (hasAria && !(opts && opts.isHls)) args.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x16 -s16 -k1M --max-connection-per-server=16 --min-split-size=1M --file-allocation=none --console-log-level=warn --summary-interval=1');
   args.push('--print', 'after_move:NEEDONE_FILE:%(filepath)s', ytUrl(url));
   return args;
 }
@@ -206,16 +207,17 @@ function diskBytes(dir) { // real bytes written so far (blocks, not sparse lengt
   let n = 0; try { for (const f of fs.readdirSync(dir)) { const st = fs.statSync(path.join(dir, f)); n += st.blocks ? st.blocks * 512 : st.size; } } catch {}
   return n;
 }
-function startJob(url, q, ip) {
+function startJob(url, q, ip, opts) {
   const key = url + '|' + q, id = crypto.randomBytes(8).toString('hex'), dir = path.join(TMP, id); fs.mkdirSync(dir);
   const job = { id, key, ip, dir, status: 'running', stage: 'Starting', pct: 0, speed: '', eta: '', file: null, created: Date.now(), t0: Date.now(), error: '', total: 0 };
   job.infoP = new Promise((ok, no) => { job.okInfo = ok; job.noInfo = no; }); job.infoP.catch(() => {});
   jobs.set(id, job); byKey.set(key, id);
-  job.plan = pool.plan(url); job.site = siteOf(url);
-  const outTpl = path.join(dir, '%(title).100B [%(id)s].%(ext)s');
+  job.plan = pool.plan(url); job.site = (opts && opts.site) || siteOf(url);
+  const safeT = opts && opts.title ? String(opts.title).replace(/[^\w\s.-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+  const outTpl = path.join(dir, safeT ? `${safeT} [${q}p].%(ext)s` : '%(title).100B [%(id)s].%(ext)s');
   const run = i => {
     const a = job.plan[i]; let cc = null; if (a.ck != null) cc = pool.cookieCopy(a.ck);
-    const tTry = Date.now(), p = spawn(YT, buildArgs(url, q, outTpl, a, cc && cc.file), { windowsHide: true }); job.p = p;
+    const tTry = Date.now(), p = spawn(YT, buildArgs(url, q, outTpl, a, cc && cc.file, opts), { windowsHide: true }); job.p = p;
     let errTail = '', buf = '', extracted = false;
     const onLine = l => {
       let m;
@@ -373,6 +375,22 @@ app.post('/api/download', (req, res) => {
   if (r.length >= MAX_JOBS) return res.status(503).json({ error: 'Server is busy. Try again in a minute.' });
   if (r.filter(j => j.ip === req.ip).length >= PER_IP) return res.status(429).json({ error: `Max ${PER_IP} downloads at once. Wait for one to finish.` });
   const nj = startJob(url, q, req.ip); claim(nj); res.json({ id: nj.id });
+});
+
+const HLS_ALLOW = /(^|\.)(vimeocdn\.com|dmcdn\.net|v\.redd\.it)$/i;
+app.post('/api/hls', (req, res) => {
+  if (limited(req, res)) return;
+  let u; try { u = new URL(String(req.body.url || '').trim()); } catch { return res.status(400).json({ error: 'Invalid HLS URL' }); }
+  if (u.protocol !== 'https:' || !HLS_ALLOW.test(u.hostname)) return res.status(400).json({ error: 'Unsupported HLS host' });
+  const q = String(req.body.quality || '1080'); if (!okQuality(q)) return res.status(400).json({ error: 'Bad quality' });
+  const title = String(req.body.title || '').slice(0, 120);
+  const referer = /^https:\/\/([a-z0-9-]+\.)?(vimeo|dailymotion|reddit)\.com\//i.test(req.body.referer || '') ? req.body.referer : '';
+  const ex = jobs.get(byKey.get(u.href + '|' + q)); if (ex && ex.status !== 'error') { claim(ex); return res.json({ id: ex.id }); }
+  const r = running();
+  if (diskFull()) return res.status(503).json({ error: 'Server is busy. Try again in a few minutes.' });
+  if (r.length >= MAX_JOBS) return res.status(503).json({ error: 'Server is busy. Try again in a minute.' });
+  if (r.filter(j => j.ip === req.ip).length >= PER_IP) return res.status(429).json({ error: `Max ${PER_IP} downloads at once. Wait for one to finish.` });
+  const nj = startJob(u.href, q, req.ip, { title, referer, isHls: true, site: 'extension-hls' }); claim(nj); res.json({ id: nj.id });
 });
 
 app.get('/api/jobs/:id', (req, res) => {

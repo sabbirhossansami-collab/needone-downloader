@@ -3,6 +3,7 @@
 // password/expired/download-disabled shares are refused with a clear message.
 // Downloads redirect straight to Frame.io's signed CDN URL (fast, resume-capable,
 // nothing stored on this server) — ideal for 1-4 hour client videos.
+const crypto = require('crypto');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const MSG = {
   INVALID_LINK: "This doesn't look like a Frame.io share link. Paste a next.frame.io/share/... or f.io link.",
@@ -32,13 +33,18 @@ async function shareIdOf(raw, signal) {
   throw E('INVALID_LINK');
 }
 
-async function gql(query, variables, signal) {
+async function gql(query, variables, signal, shareId) {
   let r;
   try {
+    const hdr = {
+      'Content-Type': 'application/json', 'User-Agent': UA, Origin: 'https://next.frame.io',
+      Referer: 'https://next.frame.io/', 'apollographql-client-name': 'web-app', 'apollographql-client-version': '@frameio/next-web-app@860.0',
+      'x-frameio-session-id': crypto.randomUUID(), 'x-frameio-secure-media': 'true'
+    };
+    if (shareId) hdr['x-frameio-share-authentication'] = Buffer.from(shareId).toString('base64');
     r = await fetch('https://api.frame.io/graphql', {
       method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json', 'User-Agent': UA, Origin: 'https://next.frame.io',
-        Referer: 'https://next.frame.io/', 'apollographql-client-name': 'web', 'apollographql-client-version': '1.0' },
+      headers: hdr,
       body: JSON.stringify({ query, variables })
     });
   } catch (e) { if (e.name === 'AbortError') throw e; throw E('NETWORK'); }
@@ -61,24 +67,29 @@ const ASSET_FIELDS = `id name assetType status
 
 async function resolve(raw, signal) {
   const shareId = await shareIdOf(raw, signal);
-  const head = await gql(`query($id:ID!){share(by:{shareId:$id}){id name enabled downloadingEnabled expiration}}`, { id: shareId }, signal);
+  const viewAsset = (/\/view\/([0-9a-f-]{36})/i.exec(raw) || [])[1] || '';
+  const head = await gql(`query($id:ID!){share(by:{shareId:$id}){id name enabled downloadingEnabled expiration}}`, { id: shareId }, signal, shareId);
   const share = head && head.share;
   if (!share || share.enabled === false) throw E('NOT_FOUND');
   if (share.downloadingEnabled === false) throw E('DOWNLOAD_DISABLED');
-  const list = await gql(`query($id:ID!){share(by:{shareId:$id}){id ... on Share{collectionAssets(page:{first:100},assetType:FILE){nodes{id}}}}}`, { id: shareId }, signal);
+  const list = await gql(`query($id:ID!){share(by:{shareId:$id}){id ... on Share{collectionAssets(page:{first:100},assetType:FILE){nodes{id}}}}}`, { id: shareId }, signal, shareId);
   let ids = (((list.share || {}).collectionAssets || {}).nodes || []).map(n => n.id).filter(Boolean);
   if (!ids.length) { // ad-hoc share: assets may hang directly off the share
-    const alt = await gql(`query($id:ID!){share(by:{shareId:$id}){id assets(page:{first:100}){nodes{id}}}}`, { id: shareId }, signal).catch(() => null);
+    const alt = await gql(`query($id:ID!){share(by:{shareId:$id}){id assets(page:{first:100}){nodes{id}}}}`, { id: shareId }, signal, shareId).catch(() => null);
     ids = ((((alt || {}).share || {}).assets || {}).nodes || []).map(n => n.id).filter(Boolean);
   }
   if (!ids.length) throw E('EMPTY');
-  const det = await gql(`query($id:ID!,$a:[ID!]!){share(by:{shareId:$id}){id assets(filter:{assetIds:$a},page:{first:100}){nodes{${ASSET_FIELDS}}}}}`, { id: shareId, a: ids }, signal);
-  const nodes = (((det.share || {}).assets || {}).nodes || [])
+  const det = await gql(`query($id:ID!,$a:[ID!]!){share(by:{shareId:$id}){id assets(filter:{assetIds:$a},page:{first:100}){nodes{${ASSET_FIELDS}}}}}`, { id: shareId, a: ids }, signal, shareId);
+  let nodes = (((det.share || {}).assets || {}).nodes || [])
     .map(n => ({ id: n.id, name: n.name || 'frameio-video', mime: (n.media || {}).mimeType || '',
       size: +(((n.media || {}).original || {}).filesizeInBytes) || +(n.media || {}).filesize || 0,
       url: ((n.media || {}).original || {}).downloadUrl || '' }))
     .filter(n => n.url);
   if (!nodes.length) throw E('EMPTY');
+  if (viewAsset) {
+    const picked = nodes.find(n => n.id.toLowerCase() === viewAsset.toLowerCase());
+    if (picked) nodes = [picked, ...nodes.filter(n => n !== picked)];
+  }
   return { shareId, shareName: share.name || '', assets: nodes };
 }
 
@@ -99,7 +110,7 @@ module.exports = function mount(app) {
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
     try {
       const det = await gql(`query($id:ID!,$a:ID!){share(by:{shareId:$id}){id downloadingEnabled asset(assetId:$a){${ASSET_FIELDS}}}}`,
-        { id: shareId, a: assetId }, ac.signal);
+        { id: shareId, a: assetId }, ac.signal, shareId);
       const share = det && det.share;
       if (!share || !share.asset) throw E('NOT_FOUND');
       if (share.downloadingEnabled === false) throw E('DOWNLOAD_DISABLED');

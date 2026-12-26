@@ -111,7 +111,9 @@ function renderExtResult(r,v){
   bindBack();fillAds($('#result'));
   $('#result').onclick=async e=>{
     const b=e.target.closest('[data-ext]');
-    if(b){const f=r.formats[Number(b.dataset.ext)],bt=b.querySelector('.bt'),orig=bt.innerHTML;bt.textContent='…';
+    if(b){const f=r.formats[Number(b.dataset.ext)];
+      if(f.hls)return dlJob(b,'/api/hls',{url:f.url,quality:String(f.h||'1080'),title:r.title||'needone-download',referer:f.referer||r.referer||''},v);
+      const bt=b.querySelector('.bt'),orig=bt.innerHTML;bt.textContent='…';
       const d=await extMsg({type:'download',url:f.url,filename:r.title||'needone-download',ext:f.ext||'mp4'},15000);
       if(d&&d.ok)bt.textContent='✓';else{window.open(f.url,'_blank','noopener');bt.innerHTML=orig}
       setTimeout(()=>{bt.innerHTML=orig},3000);return}
@@ -280,25 +282,26 @@ function renderResult(j,v){
 const shareHtml=()=>{const su=encodeURIComponent(location.origin);return t('share')+' '+[['facebook','1877F2','https://www.facebook.com/sharer/sharer.php?u='+su],['x',XC(),'https://twitter.com/intent/tweet?url='+su],['whatsapp','25D366','https://wa.me/?text='+su],['telegram','26A5E4','https://t.me/share/url?url='+su]].map(([n,c,u])=>`<button data-u="${u}" aria-label="${n}"><img src="https://cdn.simpleicons.org/${n}/${c}" alt=""></button>`).join('')+'<button data-copy aria-label="Copy link">🔗</button>'};
 function wire(j,v){
   $('#result').onclick=e=>{
-    const d=e.target.closest('.dlb');if(d)return d.dataset.file?dlFile(d,j,v):dl(d,d.dataset.q,v);
+    const d=e.target.closest('.dlb');if(d)return d.dataset.file?dlFile(d,j,v,d.dataset.file==='1'?j.id:d.dataset.file):dl(d,d.dataset.q,v);
     const s=e.target.closest('[data-u]');if(s)return window.open(s.dataset.u,'_blank','noopener');
     if(e.target.closest('[data-copy]'))navigator.clipboard.writeText(location.origin).catch(()=>{});
     if(e.target.closest('#thb'))thumb(v);
   };
 }
 function renderFile(j,v){
+  const list=j.assets&&j.assets.length>1?`<h2 style="margin-top:26px">${t('all')}</h2><div class="card" id="fmts">${j.assets.map(x=>`<div class="frow"><div><b>${esc(x.name)}</b><small>${x.size?mb(x.size):'Original file'}</small></div><button class="dlb" data-file="${esc(x.id)}"><span class="bt">${t('save')}</span></button></div>`).join('')}</div>`:'';
   $('#result').innerHTML=`<a class="back" href="#" id="back">← ${t('back')}</a>
   <div class="card vid"><div class="th"><img src="${esc(j.thumbnail)}" alt="" onerror="ficon(this)"></div>
   <div><span class="badge">${esc((j.site||'GOOGLE DRIVE').toUpperCase())}</span><h2 class="ttl">${esc(j.title||'')}</h2><div class="meta">${[j.mime,mb(j.size)].filter(Boolean).map(esc).join(' · ')}</div><div class="share">${shareHtml()}</div></div></div>
   <div class="card"><b>⚡ ${t('quick')}</b><div class="q one"><button class="dlb qb" data-file="1"><span class="bt">${t('save')}<small>${j.size?mb(j.size):'Original file'}</small></span></button></div></div>
-  <div data-ad="result_mid"></div><div id="rmsg" class="msg" role="alert"></div>`;
+  <div data-ad="result_mid"></div>${list}<div id="rmsg" class="msg" role="alert"></div>`;
   bindBack();fillAds($('#result'));wire(j,v);
 }
-async function dlFile(btn,j,v){
+async function dlFile(btn,j,v,assetId){
   if(btn.dataset.busy)return;btn.dataset.busy=1;btn.classList.add('busy');
   const bt=btn.querySelector('.bt'),orig=bt.innerHTML,m=$('#rmsg');m.textContent='';
   try{if(j.shareId)await api('/api/info',{url:v});   // Drive: no re-check (it failed on large files); browser goes straight to Google
-    const a=document.createElement('a');a.href=j.shareId?'/api/frameio/'+j.shareId+'/'+j.id+'/file':'/api/drive/'+j.id+'/file'+(j.rk?'?rk='+encodeURIComponent(j.rk):'');a.download='';document.body.appendChild(a);a.click();a.remove();bt.textContent='✓'}
+    const a=document.createElement('a');a.href=j.shareId?'/api/frameio/'+j.shareId+'/'+(assetId||j.id)+'/file':'/api/drive/'+j.id+'/file'+(j.rk?'?rk='+encodeURIComponent(j.rk):'');a.download='';document.body.appendChild(a);a.click();a.remove();bt.textContent='✓'}
   catch(e){showErr(m,e,v)}
   btn.classList.remove('busy');setTimeout(()=>{bt.innerHTML=orig;delete btn.dataset.busy},3000);
 }
@@ -326,12 +329,12 @@ async function thumb(v){
   const m=$('#rmsg');try{const r=await fetch('/api/thumb?url='+encodeURIComponent(v));if(!r.ok)throw new Error(await r.text());
   const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='thumbnail.'+(b.type.split('/')[1]||'jpg').replace('jpeg','jpg');a.click()}catch(e){m.textContent=e.message}
 }
-async function dl(btn,q,v){
+async function dlJob(btn,endpoint,body,v){
   if(btn.dataset.busy)return;btn.dataset.busy=1;btn.classList.add('busy');
   const bt=btn.querySelector('.bt'),orig=bt.innerHTML,m=$('#rmsg');m.textContent='';
   const show=x=>{const sm=bt.querySelector('small');if(sm)sm.textContent=x;else bt.textContent=x};
   try{
-    const {id}=await api('/api/download',{url:v,quality:q});
+    const {id}=await api(endpoint,body);
     for(;;){await sleep(700);const j=await api('/api/jobs/'+id);
       if(j.status==='running'){btn.classList.remove('busy');show(j.stage==='Finishing'?'…':(j.pct>0?Math.round(j.pct)+'%':mb(j.bytes)||'…')+(j.speed?' · '+j.speed:''));btn.style.setProperty('--p',j.pct+'%')}
       else if(j.status==='done'){btn.classList.remove('busy');btn.style.setProperty('--p','100%');show('✓');const a=document.createElement('a');a.href='/api/jobs/'+id+'/file';a.download='';document.body.appendChild(a);a.click();a.remove();break}
@@ -340,5 +343,6 @@ async function dl(btn,q,v){
   btn.classList.remove('busy');
   setTimeout(()=>{bt.innerHTML=orig;btn.style.setProperty('--p','0%');delete btn.dataset.busy},3000);
 }
+const dl=(btn,q,v)=>dlJob(btn,'/api/download',{url:v,quality:q},v);
 
 shell();presence();if($('#home'))home();applyLang();fillAds();
